@@ -323,11 +323,19 @@ screens.work = function () {
       [['روز کاری', fa(m.workDays)], ['ساعت برنامه', hours(m.planned).replace(' ساعت', '')], ['کارکرد تا امروز', hours(m.done).replace(' ساعت', '')], ['اضافه‌کاری', hours(m.over).replace(' ساعت', '')], ['روز مرخصی', fa(m.leave)], ['روز ماموریت', fa(m.mission)]]
         .map(function (r) { return '<div><b>' + r[1] + '</b><span>' + r[0] + '</span></div>'; }).join('') + '</div></div>';
   }
-  var a = p.blocks[0], b = p.blocks[1], s = C.d2j(p.startJdn);
+  var s = C.d2j(p.startJdn);
+  if (!stages) stages = p.blocks.map(function (b) { return { type: b.work ? b.shift : 'rest', days: b.days, hours: b.work ? b.hours : 12 }; });
   return html + folded('plan', 'برنامهٔ کاری', (p.enabled ? '' : '<p class="soft">الگوی شیفت خود را یک بار ثبت کنید تا تقویم کاری و گزارش ماه ساخته شود.</p>') +
-    num('on', 'چند روز کار', a.days) + num('rest', 'چند روز استراحت', b.days) + num('len', 'ساعت کار در روز', a.hours) +
-    '<label>نوع شیفت<select id="shift">' + Object.keys(SHIFTS).map(function (k) { return '<option value="' + k + '"' + (k === a.shift ? ' selected' : '') + '>' + SHIFTS[k] + '</option>'; }).join('') + '</select></label>' +
-    '<label>اولین روزِ یک دورهٔ کاری (سال/ماه/روز)<input id="from-date" value="' + fa(s.jy + '/' + s.jm + '/' + s.jd) + '"></label>' +
+    '<div class="stage head"><span>مرحله</span><span>روز</span><span>ساعت</span><span></span></div>' +
+    stages.map(function (x, i) {
+      var opts = Object.keys(SHIFTS).concat('rest').map(function (k) { return '<option value="' + k + '"' + (k === x.type ? ' selected' : '') + '>' + (SHIFTS[k] || 'استراحت') + '</option>'; }).join('');
+      var n = fa(i + 1);
+      return '<div class="stage"><select class="st-type" aria-label="نوع مرحلهٔ ' + n + '">' + opts + '</select><input class="st-days" inputmode="numeric" aria-label="تعداد روز مرحلهٔ ' + n + '" value="' + fa(x.days) + '">' +
+        '<input class="st-hours" inputmode="numeric" aria-label="ساعت مرحلهٔ ' + n + '" value="' + (x.type === 'rest' ? '—' : fa(x.hours)) + '"' + (x.type === 'rest' ? ' disabled' : '') + '>' +
+        '<button type="button" data-drop="' + i + '" aria-label="حذف مرحلهٔ ' + n + '"' + (stages.length < 2 ? ' disabled' : '') + '>✕</button></div>';
+    }).join('') +
+    (stages.length < 12 ? '<button type="button" class="pill gap" id="add-stage">＋ افزودن مرحله</button>' : '') +
+    '<label>شروعِ مرحلهٔ ۱ (سال/ماه/روز)<input id="from-date" value="' + (startText !== null ? esc(startText) : fa(s.jy + '/' + s.jm + '/' + s.jd)) + '"></label>' +
     '<label class="check"><input type="checkbox" id="friday"' + (p.offWeekdays.indexOf(6) >= 0 ? ' checked' : '') + '>جمعه‌ها تعطیل</label>' +
     '<label class="check"><input type="checkbox" id="holidays"' + (p.offOnHolidays ? ' checked' : '') + '>تعطیلات رسمی تعطیل</label><button class="main gap" id="apply">ثبت برنامه</button>', !p.enabled);
 };
@@ -341,7 +349,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۳.۰</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۰</p>';
 };
 
 function applyTheme() {
@@ -403,16 +411,30 @@ function convert() {
 }
 function chooseCity(city) { state.city = city.slice(0, 4); save(); render(); }
 
+var stages = null, startText = null;
+/* آنچه در فرم نوشته شده پیش از بازسازیِ صفحه نگه داشته می‌شود */
+function readStages() {
+  var hoursIn = document.querySelectorAll('.st-hours'), days = document.querySelectorAll('.st-days');
+  document.querySelectorAll('.st-type').forEach(function (t, i) {
+    var h = latin(hoursIn[i].value.trim());
+    stages[i] = { type: t.value, days: latin(days[i].value.trim()), hours: h === '—' || h === '' ? stages[i].hours : h };
+  });
+  var from = document.getElementById('from-date');
+  if (from) startText = from.value;
+}
 function applyPlan() {
-  var p = state.plan, on = +value('on'), rest = +value('rest'), len = +value('len'), start = value('from-date').split(/[\/\-.]/).map(Number);
-  var ok = on >= 1 && on <= 366 && rest >= 0 && rest <= 366 && len >= 1 && len <= 24 && start.length === 3 && start[0] >= 1300 && start[0] <= 1600 && start[1] >= 1 && start[1] <= 12 && start[2] >= 1 && start[2] <= C.monthLength(start[0], start[1]);
-  if (!ok) { alert('عددها یا تاریخ شروع را درست وارد کنید.'); return; }
+  readStages();
+  var p = state.plan, start = value('from-date').split(/[\/\-.]/).map(Number);
+  var blocks = stages.map(function (x) { var work = x.type !== 'rest'; return { work: work, days: +x.days, hours: work ? +x.hours : 0, shift: work ? x.type : 'day' }; });
+  var ok = blocks.every(function (b) { return b.days >= 1 && b.days <= 366 && Math.floor(b.days) === b.days && (!b.work || (b.hours >= 1 && b.hours <= 24)); }) && blocks.some(function (b) { return b.work; }) &&
+    start.length === 3 && start[0] >= 1300 && start[0] <= 1600 && start[1] >= 1 && start[1] <= 12 && start[2] >= 1 && start[2] <= C.monthLength(start[0], start[1]);
+  if (!ok) { alert('روزها، ساعت‌ها یا تاریخ شروع را درست وارد کنید. دست‌کم یک مرحلهٔ کاری لازم است.'); return; }
   p.enabled = true;
-  p.blocks = [{ work: true, days: on, hours: len, shift: value('shift') }, { work: false, days: rest, hours: 0, shift: 'day' }];
+  p.blocks = blocks;
   p.startJdn = C.j2d(start[0], start[1], start[2]);
   p.offWeekdays = document.getElementById('friday').checked ? [6] : [];
   p.offOnHolidays = document.getElementById('holidays').checked;
-  save(); render();
+  stages = null; startText = null; save(); render();
 }
 function exportFile() {
   var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state })], { type: 'application/json' });
@@ -494,6 +516,8 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.py) { pick.y = +b.dataset.py; pick.open = null; drawPicker(); }
   else if (b.dataset.yp) { var next = pick.page + +b.dataset.yp; if (next <= RANGE[pick.cal][1] && next + 11 >= RANGE[pick.cal][0]) { pick.page = next; drawPicker(); } }
   else if (b.id === 'apply') applyPlan();
+  else if (b.id === 'add-stage') { readStages(); stages.push({ type: 'rest', days: 1, hours: 12 }); render(); }
+  else if (b.dataset.drop) { readStages(); stages.splice(+b.dataset.drop, 1); render(); }
   else if (b.id === 'start') startCompass();
   else if (b.id === 'export') exportFile();
   else if (b.id === 'gps') {
@@ -542,7 +566,8 @@ function searchOnline() {
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'search') searchOnline(); });
 document.addEventListener('change', function (e) {
   var id = e.target.id, p = state.plan;
-  if (id === 'from') { pick = partsOf(e.target.value, today()); drawPicker(); }
+  if (e.target.classList.contains('st-type')) { readStages(); render(); }
+  else if (id === 'from') { pick = partsOf(e.target.value, today()); drawPicker(); }
   else if (id === 'school' || id === 'method' || id === 'theme') { state[id] = e.target.value; save(); render(); }
   else if (e.target.dataset.done) { notesOf(selected)[+e.target.dataset.done].done = e.target.checked; save(); render(); }
   else if (id === 'own') {
