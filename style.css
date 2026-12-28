@@ -291,3 +291,18 @@ label.check input:checked{background:#2fb37a}label.check input:checked::before{r
 label.check input::after{content:none}
 label.filebtn{display:block;margin-top:10px;padding:12px;border:1.5px dashed var(--line);border-radius:14px;text-align:center;font-weight:700;cursor:pointer}
 label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+
+#skyhunt{position:fixed;inset:0;z-index:100;background:#050a18;color:#fff;direction:rtl}
+#skyhunt video,#skyhunt canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;touch-action:none}
+#skyhunt .top,#skyhunt .bottom{position:absolute;left:12px;right:12px;display:flex;gap:8px}
+#skyhunt .top{top:calc(12px + env(safe-area-inset-top,0px))}
+#skyhunt .bottom{bottom:calc(12px + env(safe-area-inset-bottom,0px));flex-direction:column;text-align:center;text-shadow:0 1px 4px #000}
+#skyhunt button,#skyhunt select{font:inherit;color:#fff;background:#000a;border:1px solid #fff6;border-radius:12px;padding:10px 14px;margin:0;width:auto}
+#skyhunt select{flex:1}
+
+/* کادر ضخیم روزهای گذشته؛ کادر امروز با گذشت روز کامل می‌شود */
+.month .day.past::after,.month .day.today::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:3px;pointer-events:none;
+  background:var(--goldt);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+.month .day.today::after{background:conic-gradient(var(--text) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--text) 18%,transparent) 0)}

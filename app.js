@@ -45,6 +45,13 @@ function dates(jdn) {
   return { s: fa(j.jd) + ' ' + MONTHS[j.jm - 1] + ' ' + fa(j.jy), g: fa(g.gd) + ' ' + GMONTHS[g.gm - 1] + ' ' + fa(g.gy), h: fa(h.hd) + ' ' + HMONTHS[h.hm - 1] + ' ' + fa(h.hy) };
 }
 
+/* چه بخشی از امروز گذشته است (۰ تا ۱) */
+function dayPart() { var d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; }
+setInterval(function () {
+  var el = document.querySelector('.day.today');
+  if (!el || document.hidden) return;
+  if (+el.dataset.day !== today()) render(); else el.style.setProperty('--p', dayPart());
+}, 30000);
 function monthGrid(withWork) {
   var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), now = today();
   var html = '<div class="card month"><div class="row"><button class="icon" data-go="-1" aria-label="ماه قبل">' + RIGHT + '</button><h1>' + MONTHS[shown.jm - 1] + ' ' + fa(shown.jy) +
@@ -53,11 +60,11 @@ function monthGrid(withWork) {
   for (var i = 0; i < C.weekday(start); i++) html += '<span></span>';
   for (var d = 0; d < len; d++) {
     var jdn = start + d, w = withWork ? C.workDay(state.plan, jdn, holiday) : null;
-    var cls = 'day' + (C.weekday(jdn) === 6 || holiday(jdn) ? ' off' : '') + (jdn === now ? ' today' : '') + (jdn === selected ? ' sel' : '') +
+    var cls = 'day' + (C.weekday(jdn) === 6 || holiday(jdn) ? ' off' : '') + (jdn === now ? ' today' : jdn < now ? ' past' : '') + (jdn === selected ? ' sel' : '') +
       (w && w.work ? ' work' : '') + (w && w.leave ? ' leave' : '');
     var sub = !withWork ? fa(C.d2g(jdn).gd) : !w ? '' : w.work ? SHORT[w.shift] : w.leave ? LEAVE[w.leave] || '' : '';
     var dot = !withWork && notesOf(jdn).some(function (n) { return !n.done; }) ? '<i></i>' : '';
-    html += '<button class="' + cls + '" data-day="' + jdn + '">' + dot + '<b>' + fa(d + 1) + '</b><small' + (withWork ? '' : ' class="g"') + '>' + (sub || '&nbsp;') + '</small></button>';
+    html += '<button class="' + cls + '" data-day="' + jdn + '"' + (jdn === now ? ' style="--p:' + dayPart() + '"' : '') + '>' + dot + '<b>' + fa(d + 1) + '</b><small' + (withWork ? '' : ' class="g"') + '>' + (sub || '&nbsp;') + '</small></button>';
   }
   return html + '</div>' + (withWork ? '<div class="legend"><span style="--c:var(--work)">کاری</span><span style="--c:var(--leave)">مرخصی و ماموریت</span></div>' : '') + '</div>';
 }
@@ -265,7 +272,7 @@ screens.qibla = function () {
     '<path d="M130 17l-9-15h18z" fill="#ff5a67" stroke="#fff" stroke-width="1.5"/>' +
     '<circle cx="130" cy="130" r="11" fill="url(#bezel)"/><circle cx="130" cy="130" r="4" fill="#0d1233"/></svg>' +
     '<p id="hint" class="soft">بالای صفحه شمال است. برای چرخیدنِ خودکار، قبله‌نما را روشن کنید و گوشی را افقی نگه دارید.</p>' +
-    '<button class="main gap" id="start">روشن کردن قبله‌نما</button><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
+    '<button class="main gap" id="start">روشن کردن قبله‌نما</button><button class="main gap" id="sky-open" data-lat="' + state.city[1] + '" data-lon="' + state.city[2] + '" data-decl="' + declination() + '">✨ شکار آسمان (دوربین)</button><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
 };
 var aligned = false;
 function turnNeedle() {
