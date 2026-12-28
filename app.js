@@ -107,9 +107,7 @@ function orb(sky, jdn) {
 }
 function hero() {
   var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = C.occasions(now, DATA);
-  var w = state.plan.enabled ? C.workDay(state.plan, now, holiday) : null;
   var chips = list.slice(0, 3).map(function (o) { return '<span' + (o.off ? ' class="off"' : '') + '>' + esc(o.title) + '</span>'; });
-  if (w) chips.push('<span>' + (w.work ? SHIFTS[w.shift] + ' · ' + fa(w.hours) + ' ساعت' : LEAVE[w.leave] || 'امروز استراحت') + '</span>');
   var open = notesOf(now).filter(function (x) { return !x.done; }).length;
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
   var two = function (v) { return ('0' + v).slice(-2); }, h = C.hijri(now), g = C.d2g(now);
@@ -126,6 +124,7 @@ function dayCard() {
     .reduce(function (all, k) { return all.concat(notesOf(k).filter(function (n) { return !n.done; }).map(function (n) { return [k, n]; })); }, []).slice(0, 4);
   return '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div><div class="soft">' + d.g + ' · ' + d.h + '</div>' +
     list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
+    '</div><div class="card"><h2>یادداشت و کارها</h2>' +
     notes.map(function (n, i) {
       return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
     }).join('') +
@@ -184,15 +183,26 @@ var heading = null, listening = false;
 function declination() { var c = state.city; return c[3] === 'خارج از ایران' ? 0 : 4.8 + 0.25 * (c[1] - 35.7); }
 screens.qibla = function () {
   var c = state.city, q = C.qibla(c[1], c[2]), marks = '';
-  for (var a = 0; a < 360; a += 15) if (a % 90) marks += '<line class="tick" x1="130" y1="12" x2="130" y2="' + (a % 45 ? 19 : 24) + '" transform="rotate(' + a + ' 130 130)"/>';
+  var turn = function (a) { return ' transform="rotate(' + a + ' 130 130)"'; };
+  for (var a = 0; a < 360; a += 5) marks += '<line class="tick' + (a % 30 ? '' : ' big') + '" x1="130" y1="17" x2="130" y2="' + (a % 30 ? 22 : 27) + '"' + turn(a) + '/>';
+  for (var n = 30; n < 360; n += 30) if (n % 90) marks += '<text class="deg" x="130" y="38"' + turn(n) + '>' + fa(n) + '</text>';
   [['ش', 0], ['ش', 90], ['ج', 180], ['غ', 270]].forEach(function (x) {
-    marks += '<text class="' + (x[1] ? '' : 'north') + '" x="130" y="24" transform="rotate(' + x[1] + ' 130 130)">' + x[0] + '</text>';
+    marks += '<text class="' + (x[1] ? 'card-dir' : 'card-dir north') + '" x="130" y="40"' + turn(x[1]) + '>' + x[0] + '</text>';
   });
+  for (var k = 0; k < 8; k++) {
+    var len = k % 2 ? 100 : 78, w = k % 2 ? 7 : 11;
+    marks += '<g class="rose"' + turn(k * 45) + '><path d="M130 ' + len + 'L' + (130 - w) + ' 130H130Z"/><path class="half" d="M130 ' + len + 'L' + (130 + w) + ' 130H130Z"/></g>';
+  }
   return cityPicker() + '<div class="card center"><h2>قبله: ' + fa(Math.round(q)) + ' درجه از شمال</h2>' +
-    '<svg id="compass" viewBox="0 0 260 260" role="img" aria-label="قبله‌نما"><circle class="ring" cx="130" cy="130" r="122"/><path d="M130 0l9 15h-18z" fill="var(--goldt)"/>' +
-    '<g id="dial">' + marks + '<g transform="rotate(' + q.toFixed(1) + ' 130 130)"><line class="ray" x1="130" y1="130" x2="130" y2="66"/>' +
-    '<g transform="translate(112 34)"><rect width="36" height="32" rx="4" fill="#14121a" stroke="#e8c66a"/><rect y="8" width="36" height="5" fill="#e8c66a"/><rect x="22" y="17" width="8" height="15" fill="#e8c66a"/></g></g></g>' +
-    '<circle cx="130" cy="130" r="7" fill="var(--goldt)"/></svg>' +
+    '<svg id="compass" viewBox="0 0 260 260" role="img" aria-label="قبله‌نما"><defs>' +
+    '<linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".45" stop-color="#b9852b"/><stop offset=".7" stop-color="#f7d680"/><stop offset="1" stop-color="#8a5d14"/></linearGradient>' +
+    '<radialGradient id="face" cx=".4" cy=".32" r=".75"><stop offset="0" stop-color="#2d3770"/><stop offset="1" stop-color="#0d1233"/></radialGradient></defs>' +
+    '<circle cx="130" cy="130" r="127" fill="url(#bezel)"/><circle class="ring" cx="130" cy="130" r="117" fill="url(#face)"/>' +
+    '<g id="dial">' + marks + '<g' + turn(q.toFixed(1)) + '><path d="M130 74L137 130H123Z" fill="url(#bezel)"/>' +
+    '<circle cx="130" cy="62" r="23" fill="#e8c66a" opacity=".22"/>' +
+    '<g transform="translate(114 47)"><rect width="32" height="30" rx="4" fill="#0b0a10" stroke="#f1d183" stroke-width="1.5"/><rect y="7" width="32" height="5" fill="#f1d183"/><rect x="19" y="17" width="7" height="13" fill="#f1d183"/></g></g></g>' +
+    '<path d="M130 17l-9-15h18z" fill="#ff5a67" stroke="#fff" stroke-width="1.5"/>' +
+    '<circle cx="130" cy="130" r="11" fill="url(#bezel)"/><circle cx="130" cy="130" r="4" fill="#0d1233"/></svg>' +
     '<p id="hint" class="soft">بالای صفحه شمال است. برای چرخیدنِ خودکار، قبله‌نما را روشن کنید و گوشی را افقی نگه دارید.</p>' +
     '<button class="main gap" id="start">روشن کردن قبله‌نما</button><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
 };

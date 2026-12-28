@@ -108,7 +108,7 @@ details.card[open] summary::after{content:"−"}
 
 /* فونت فارسی */
 body,button,input,select,textarea,svg text{font-family:"Vazirmatn",Tahoma,sans-serif}
-.day b,.times .t b,.hero .num,.hero .next b{font-feature-settings:"tnum"}
+.times .t b,.hero .num,.hero .next b{font-feature-settings:"tnum"}
 
 /* تقویمِ کادربندی‌شده */
 .month{padding:10px;border:2px solid var(--gold)}
@@ -208,3 +208,23 @@ nav svg .f{fill:currentColor;stroke:none;opacity:.2}
 nav button.on svg .f{opacity:.38}
 @media (prefers-reduced-motion:no-preference){nav button.on svg{animation:pop .35s ease-out}}
 @keyframes pop{50%{transform:translateY(-3px) scale(1.15)}}
+
+/* تقویمِ کشیده با جداکنندهٔ باریک */
+.month .grid{gap:4px}
+.month .day{min-height:62px;border:1px solid color-mix(in srgb,var(--a) 38%,var(--card))}
+.month .day b{font-size:18px;font-feature-settings:normal}
+.month .day small{font-size:10px;margin-top:2px}
+.month .day.off{border-color:color-mix(in srgb,var(--red) 42%,var(--card))}
+.month .day.today{border-color:transparent}
+
+/* قبله‌نمای تازه */
+#compass{width:280px;margin:8px auto;border-radius:50%;box-shadow:0 14px 30px rgba(13,18,51,.4)}
+#compass .ring{fill:url(#face);stroke:#0d1233;stroke-width:2}
+#compass.ok .ring{stroke:var(--ok);stroke-width:6}
+#compass .tick{stroke:#8d96cf;stroke-width:.8}
+#compass .tick.big{stroke:#f1d183;stroke-width:2}
+#compass text.deg{fill:#aab2e6;font-size:10px}
+#compass text.card-dir{fill:#fff;font-size:19px;font-weight:800}
+#compass text.north{fill:#ff6b77}
+#compass .rose path{fill:#f1d183;opacity:.34}
+#compass .rose path.half{opacity:.14}
