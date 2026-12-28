@@ -61,7 +61,7 @@ function monthGrid(withWork) {
   }
   return html + '</div>' + (withWork ? '<div class="legend"><span style="--c:var(--work)">کاری</span><span style="--c:var(--leave)">مرخصی و ماموریت</span></div>' : '') + '</div>';
 }
-var SHORT = { morning: 'صبح', day: 'روز', evening: 'عصر', night: 'شب' }, LEAVE = { entitled: 'مرخصی', sick: 'استعلاجی', mission: 'ماموریت' };
+var SHORT = { morning: 'صبح', day: 'روز', evening: 'عصر', night: 'شب' }, LEAVE = { entitled: 'مرخصی', sick: 'استعلاجی', bonus: 'ارفاقی', mission: 'ماموریت', sport: 'ورزشی' };
 function notesOf(jdn) { return (state.notes && state.notes[jdn]) || []; }
 
 /* تاریخ و ساعتِ همین لحظه در شهرِ انتخاب‌شده */
@@ -223,7 +223,7 @@ function zoneHours(jdn, name) {
   return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - at.getTime()) / 3600000;
 }
 function cityPicker() {
-  return '<div class="card"><h2>' + esc(state.city[0]) + ' <span class="soft">' + esc(state.city[3]) + '</span></h2>' +
+  return '<div class="card"><h2>' + esc(state.city[0]) + (state.city[3] !== state.city[0] ? ' <span class="soft">' + esc(state.city[3]) + '</span>' : '') + '</h2>' +
     '<div class="find"><input id="search" placeholder="شهر، بخش یا روستا" aria-label="جست‌وجوی شهر"><button class="icon" id="gps" aria-label="نزدیک‌ترین شهر به من" title="نزدیک‌ترین شهر به من"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="found"></div></div>';
 }
 screens.prayer = function () {
@@ -313,11 +313,11 @@ screens.work = function () {
   var num = function (id, label, v) { return '<label>' + label + '<input id="' + id + '" inputmode="numeric" value="' + fa(v) + '"></label>'; };
   var html = '';
   if (p.enabled) {
-    var choice = !own ? '' : own.work ? 'work' : own.leave || 'rest';
+    var choice = !own ? '' : own.work ? (own.extra ? 'extra' : 'work') : own.leave || 'rest';
     var opt = function (v, t) { return '<option value="' + v + '"' + (v === choice ? ' selected' : '') + '>' + t + '</option>'; };
     html += monthGrid(true) + '<div class="card"><div class="row"><h2>' + dates(selected).s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' +
       '<div class="soft">' + (w && w.work ? SHIFTS[w.shift] + '، ' + fa(w.hours) + ' ساعت' : LEAVE[w && w.leave] || 'استراحت') + '</div>' +
-      '<label>وضعیت این روز<select id="own">' + opt('', 'طبق برنامه') + opt('work', 'کاری') + opt('rest', 'استراحت') + opt('entitled', 'مرخصی استحقاقی') + opt('sick', 'مرخصی استعلاجی') + opt('mission', 'ماموریت') + '</select></label>' +
+      '<label>وضعیت این روز<select id="own">' + opt('', 'طبق برنامه') + opt('work', 'کاری') + opt('rest', 'استراحت') + opt('entitled', 'مرخصی استحقاقی') + opt('sick', 'مرخصی استعلاجی') + opt('extra', 'کار در استراحت') + opt('bonus', 'مرخصی ارفاقی') + opt('mission', 'ماموریت اداری') + opt('sport', 'ماموریت ورزشی') + '</select></label>' +
       '<label>ساعت کار واقعی (خالی: طبق برنامه)<input id="log" inputmode="decimal" value="' + (p.logs[selected] != null ? fa(p.logs[selected] / 60) : '') + '"></label></div>' +
       '<div class="card"><h2>گزارش ' + MONTHS[shown.jm - 1] + '</h2><div class="tiles">' +
       [['روز کاری', fa(m.workDays)], ['ساعت برنامه', hours(m.planned).replace(' ساعت', '')], ['کارکرد تا امروز', hours(m.done).replace(' ساعت', '')], ['اضافه‌کاری', hours(m.over).replace(' ساعت', '')], ['روز مرخصی', fa(m.leave)], ['روز ماموریت', fa(m.mission)]]
@@ -346,10 +346,10 @@ screens.more = function () {
   var ios = /iP(hone|ad|od)/.test(navigator.userAgent);
   return '<div class="card"><h2>فال حافظ</h2><p class="soft">نیت کنید و یک غزل بگیرید.</p><button class="main gap" id="fal">گرفتن فال</button></div>' +
     '<div class="card"><h2>ظاهر</h2><label>پوسته<select id="theme">' + theme('auto', 'خودکار (مثل گوشی)') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select></label></div>' +
-    '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
+    '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۴</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۷</p>';
 };
 
 function applyTheme() {
@@ -500,7 +500,115 @@ function turnMonth(by) {
   shown = { jy: Math.floor(t / 12), jm: C.fmod(t, 12) + 1, jd: 1 }; selected = C.j2d(shown.jy, shown.jm, 1); render();
 }
 var touch = null;
-document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month:not(.startpick)') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+/* تقویم کاری: ثبت مرخصی، ماموریت و کار در استراحت برای یک بازه */
+var KINDS = { entitled: 'مرخصی استحقاقی', sick: 'مرخصی استعلاجی', bonus: 'مرخصی ارفاقی', mission: 'ماموریت اداری', sport: 'ماموریت ورزشی', extra: 'کار در استراحت', clear: 'حذف ثبت (طبق برنامه)' };
+var range = null, press = null;
+function sheet(title, body) {
+  var box = document.getElementById('overlay');
+  box.innerHTML = '<div class="card startpick" role="dialog" aria-modal="true" aria-label="' + title + '"><h2>' + title + '</h2>' + body + '<button type="button" class="pill gap" data-sc>بستن</button></div>';
+  box.hidden = false;
+}
+var choiceButton = function (key, text) { return '<button type="button" class="opt k-' + key + '" data-wk="' + key + '"><i>' + (ICONS[key] || '') + '</i><span>' + text + '</span><em>‹</em></button>'; };
+var ICONS = { leave: '🌴', trip: '💼', extra: '⏱', clear: '🗑', entitled: '🌴', sick: '🩺', bonus: '🎁', mission: '🏢', sport: '🏅' };
+function openWork(jdn) {
+  selected = jdn; render();
+  var j = C.d2j(jdn);
+  range = { a: jdn, b: jdn, open: true, y: j.jy, m: j.jm };
+  sheet(dates(jdn).s, choiceButton('leave', 'مرخصی') + choiceButton('trip', 'ماموریت') + choiceButton('extra', KINDS.extra) + (state.plan.exceptions[jdn] ? choiceButton('clear', KINDS.clear) : ''));
+}
+function drawRange() {
+  var y = range.y, m = range.m, first = C.j2d(y, m, 1), html = '';
+  ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(function (w, i) { html += '<span class="head' + (i === 6 ? ' off' : '') + '">' + w + '</span>'; });
+  for (var i = 0; i < C.weekday(first); i++) html += '<span></span>';
+  for (var d = 0; d < C.monthLength(y, m); d++) {
+    var j = first + d, w = C.workDay(state.plan, j, holiday);
+    html += '<button type="button" class="day' + (C.weekday(j) === 6 || holiday(j) ? ' off' : '') + (w && w.work ? ' work' : '') + '" data-rd="' + j + '"><b>' + fa(d + 1) + '</b></button>';
+  }
+  sheet(KINDS[range.kind], '<p class="soft">روز اول و آخر را لمس کنید، یا انگشت را روی روزها بکشید.</p><div class="month"><div class="row"><button type="button" class="pill" data-rg="-1">ماه قبل</button><b>' + MONTHS[m - 1] + ' ' + fa(y) +
+    '</b><button type="button" class="pill" data-rg="1">ماه بعد</button></div><div class="grid rg">' + html + '</div></div><p id="range-text" class="gap"></p><button type="button" class="main gap" data-save>ثبت</button>');
+  paintRange();
+}
+function paintRange() {
+  var lo = Math.min(range.a, range.b), hi = Math.max(range.a, range.b), a = C.d2j(lo), b = C.d2j(hi);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rd]'), function (el) { el.classList.toggle('picked', +el.dataset.rd >= lo && +el.dataset.rd <= hi); });
+  document.getElementById('range-text').textContent = 'از ' + fa(a.jd) + ' ' + MONTHS[a.jm - 1] + ' تا ' + fa(b.jd) + ' ' + MONTHS[b.jm - 1] + ' (' + fa(hi - lo + 1) + ' روز)';
+}
+function saveRange() {
+  var p = state.plan, lo = Math.min(range.a, range.b), hi = Math.max(range.a, range.b), count = 0;
+  var base = Object.assign({}, p, { exceptions: {} }), kind = range.kind;
+  if (hi - lo > 366) { toast('بازه حداکثر یک سال باشد.'); return; }
+  for (var j = lo; j <= hi; j++) {
+    var w = C.workDay(base, j, holiday), trip = kind === 'mission' || kind === 'sport';
+    if (!trip && (kind === 'extra' ? w.work : !w.work)) continue;
+    p.exceptions[j] = kind === 'extra' ? { work: true, extra: true } : { work: false, leave: kind };
+    count++;
+  }
+  document.getElementById('overlay').hidden = true;
+  save(); render();
+  toast(count ? fa(count) + ' روز ثبت شد.' : 'در این بازه روزی برای ثبت نبود.');
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  var k = b.dataset.wk;
+  if (k === 'leave') sheet('مرخصی', ['entitled', 'sick', 'bonus'].map(function (x) { return choiceButton(x, KINDS[x]); }).join(''));
+  else if (k === 'trip') sheet('ماموریت', ['mission', 'sport'].map(function (x) { return choiceButton(x, KINDS[x]); }).join(''));
+  else if (k === 'clear') { delete state.plan.exceptions[selected]; document.getElementById('overlay').hidden = true; save(); render(); }
+  else if (k) { range.kind = k; drawRange(); }
+  else if (b.dataset.rg) { var n = range.y * 12 + range.m - 1 + +b.dataset.rg; range.y = Math.floor(n / 12); range.m = n % 12 + 1; drawRange(); }
+  else if (b.hasAttribute('data-save')) saveRange();
+});
+document.addEventListener('pointerdown', function (e) {
+  var d = e.target.closest('[data-rd]');
+  press = d ? { day: +d.dataset.rd, dragged: false } : null;
+});
+document.addEventListener('pointermove', function (e) {
+  if (!press) return;
+  var el = document.elementFromPoint(e.clientX, e.clientY), d = el && el.closest('[data-rd]');
+  if (!d || (!press.dragged && +d.dataset.rd === press.day)) return;
+  press.dragged = true; range.a = press.day; range.b = +d.dataset.rd; range.open = false; paintRange();
+});
+document.addEventListener('pointerup', function () {
+  if (!press) return;
+  if (!press.dragged) {
+    if (range.open) { range.b = press.day; range.open = false; }
+    else { range.a = range.b = press.day; range.open = true; }
+    paintRange();
+  }
+  press = null;
+});
+document.addEventListener('pointercancel', function () { press = null; });
+/* نگه‌داشتن انگشت روی روز: افزودن یادآوری */
+var hold = null, held = false, quickDay = 0;
+function addQuick() {
+  var t = document.getElementById('quick-note').value.trim();
+  if (!t) return;
+  (state.notes[quickDay] = notesOf(quickDay)).push({ t: t, done: false });
+  document.getElementById('overlay').hidden = true;
+  save(); render(); toast('یادآوری ثبت شد.');
+}
+function openQuick(jdn) {
+  quickDay = selected = jdn; render();
+  var box = document.getElementById('overlay');
+  box.innerHTML = '<div class="card startpick" role="dialog" aria-modal="true" aria-label="افزودن یادآوری"><h2>' + WEEK[C.weekday(jdn)] + ' ' + dates(jdn).s + '</h2>' +
+    '<form class="add" id="quick"><input id="quick-note" maxlength="200" placeholder="متن یادآوری" aria-label="متن یادآوری"><button type="submit">افزودن</button></form><button type="button" class="pill gap" data-sc>بستن</button></div>';
+  box.hidden = false;
+  document.getElementById('quick-note').focus();
+}
+function dropHold() { clearTimeout(hold); }
+document.addEventListener('pointerdown', function (e) {
+  held = false; dropHold();
+  var d = (tab === 'calendar' || tab === 'work') && e.target.closest('.month [data-day]');
+  if (!d) return;
+  var x = e.clientX, y = e.clientY;
+  hold = setTimeout(function () { held = true; touch = null; (tab === 'work' ? openWork : openQuick)(+d.dataset.day); }, 600);
+  document.onpointermove = function (m) { if (Math.abs(m.clientX - x) > 10 || Math.abs(m.clientY - y) > 10) dropHold(); };
+});
+document.addEventListener('pointerup', function () { dropHold(); setTimeout(function () { held = false; }, 50); });
+document.addEventListener('pointercancel', dropHold);
+document.addEventListener('click', function (e) { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', function (e) { if (e.target.closest('.month')) e.preventDefault(); });
+document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month') && !e.target.closest('.startpick') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', function (e) {
   if (!touch) return;
   var dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
@@ -509,6 +617,7 @@ document.addEventListener('touchend', function (e) {
 });
 document.addEventListener('submit', function (e) {
   e.preventDefault();
+  if (e.target.id === 'quick') { addQuick(); return; }
   var text = document.getElementById('note').value.trim();
   if (!text) return;
   (state.notes[selected] = notesOf(selected)).push({ t: text, done: false });
@@ -601,7 +710,7 @@ document.addEventListener('change', function (e) {
   else if (e.target.dataset.done) { notesOf(selected)[+e.target.dataset.done].done = e.target.checked; save(); render(); }
   else if (id === 'own') {
     var v = e.target.value;
-    if (!v) delete p.exceptions[selected]; else p.exceptions[selected] = v === 'work' ? { work: true } : { work: false, leave: v === 'rest' ? null : v };
+    if (!v) delete p.exceptions[selected]; else p.exceptions[selected] = v === 'work' ? { work: true } : v === 'extra' ? { work: true, extra: true } : { work: false, leave: v === 'rest' ? null : v };
     save(); render();
   } else if (id === 'log') {
     var h = parseFloat(value('log').replace('٫', '.'));

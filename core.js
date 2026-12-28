@@ -211,15 +211,16 @@ function workDay(plan, jdn, isHoliday) {
   if (!own && work && plan.offOnHolidays && isHoliday(jdn)) work = false;
   if (!work) return { work: false, hours: 0, leave: own && own.leave };
   var from = block.work ? block : plan.blocks.filter(function (b) { return b.work; })[0] || { hours: 8, shift: 'day' };
-  return { work: true, hours: from.hours, shift: from.shift };
+  return { work: true, hours: from.hours, shift: from.shift, extra: !!(own && own.extra) };
 }
 function monthSummary(plan, jy, jm, today, isHoliday) {
   var out = { workDays: 0, planned: 0, done: 0, over: 0, leave: 0, mission: 0 };
   var start = j2d(jy, jm, 1);
   for (var d = 0; d < monthLength(jy, jm); d++) {
     var jdn = start + d, w = workDay(plan, jdn, isHoliday), expected = w && w.work ? w.hours * 60 : 0;
+    if (w && w.extra) { out.workDays++; var h = plan.logs[jdn]; if (h != null) { out.done += h; out.over += h; } else if (jdn <= today) { out.done += expected; out.over += expected; } continue; }
     if (expected) { out.workDays++; out.planned += expected; }
-    if (w && w.leave) { if (w.leave === 'mission') out.mission++; else out.leave++; }
+    if (w && w.leave) { if (w.leave === 'mission' || w.leave === 'sport') out.mission++; else out.leave++; }
     var log = plan.logs[jdn];
     if (log != null) { out.done += log; out.over += Math.max(0, log - expected); }
     else if (expected && jdn <= today) out.done += expected;
