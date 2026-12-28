@@ -170,8 +170,10 @@ function pickerHtml() {
   for (var d = 1; d <= lengthOf(p); d++) days += cell('pd', d, fa(d), d === p.d);
   names.forEach(function (n, i) { months += cell('pm', i + 1, n, i + 1 === p.m); });
   for (var y = p.page; y < p.page + 12; y++) if (y >= RANGE[p.cal][0] && y <= RANGE[p.cal][1]) years += cell('py', y, fa(y), y === p.y);
-  return '<p class="soft gap">روز</p><div class="wheel" id="wheel">' + days + '</div><p class="soft gap">ماه</p><div class="pk">' + months + '</div>' +
+  var head = function (key, label, value) { return '<button type="button" class="' + (p.open === key ? 'on' : '') + '" data-open="' + key + '" aria-expanded="' + (p.open === key) + '"><small>' + label + '</small><b>' + value + '</b></button>'; };
+  var panel = p.open === 'd' ? '<div class="wheel gap" id="wheel">' + days + '</div>' : p.open === 'm' ? '<div class="pk">' + months + '</div>' : p.open !== 'y' ? '' :
     '<div class="row gap"><button type="button" class="icon" data-yp="-12" aria-label="سال‌های قبل">' + RIGHT + '</button><span class="soft">سال</span><button type="button" class="icon" data-yp="12" aria-label="سال‌های بعد">' + LEFT + '</button></div><div class="pk years">' + years + '</div>';
+  return '<div class="dmy">' + head('d', 'روز', fa(p.d)) + head('m', 'ماه', names[p.m - 1]) + head('y', 'سال', fa(p.y)) + '</div>' + panel;
 }
 function placeWheel() {
   var w = document.getElementById('wheel');
@@ -187,6 +189,7 @@ document.addEventListener('scroll', function (e) {
   var d = Math.max(1, Math.min(w.children.length, Math.round(w.scrollTop / 44) + 1));
   if (d === pick.d) return;
   pick.d = d;
+  document.querySelector('[data-open="d"] b').textContent = fa(d);
   Array.prototype.forEach.call(w.children, function (b, i) { b.className = i === d - 1 ? 'on' : ''; });
   convert();
 }, true);
@@ -226,7 +229,7 @@ function cityPicker() {
 screens.prayer = function () {
   var t = timesOf(selected), n = nextPrayer();
   var sunni = state.school !== 'shia';
-  var rows = !t ? [] : [['imsak', 'امساک'], ['fajr', 'اذان صبح'], ['sunrise', 'طلوع آفتاب'], ['dhuhr', 'اذان ظهر']]
+  var rows = !t ? [] : [['fajr', 'اذان صبح'], ['sunrise', 'طلوع آفتاب'], ['dhuhr', 'اذان ظهر']]
     .concat(sunni ? [['asr', 'اذان عصر']] : [], [['sunset', 'غروب آفتاب'], ['maghrib', 'اذان مغرب']], sunni ? [['isha', 'اذان عشاء']] : [], [['midnight', 'نیمه‌شب شرعی']]);
   var opt = function (v, name, now) { return '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + name + '</option>'; };
   return cityPicker() + '<div class="card times"><div class="row"><button class="icon" data-shift="-1" aria-label="روز قبل">' + RIGHT + '</button><h2>' + WEEK[C.weekday(selected)] + ' ' + dates(selected).s + '</h2><button class="icon" data-shift="1" aria-label="روز بعد">' + LEFT + '</button></div>' +
@@ -338,7 +341,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۱.۰</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۱.۱</p>';
 };
 
 function applyTheme() {
@@ -483,9 +486,10 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
   else if (b.hasAttribute('data-today')) { selected = today(); shown = C.d2j(selected); render(); }
   else if (b.dataset.city) chooseCity(DATA.cities[+b.dataset.city]);
-  else if (b.dataset.pd) document.getElementById('wheel').scrollTo({ top: (b.dataset.pd - 1) * 44, behavior: 'smooth' });
-  else if (b.dataset.pm) { pick.m = +b.dataset.pm; drawPicker(); }
-  else if (b.dataset.py) { pick.y = +b.dataset.py; drawPicker(); }
+  else if (b.dataset.open) { pick.open = pick.open === b.dataset.open ? null : b.dataset.open; if (pick.open === 'y') pick.page = pick.y - 4; drawPicker(); }
+  else if (b.dataset.pd) { pick.d = +b.dataset.pd; pick.open = null; drawPicker(); }
+  else if (b.dataset.pm) { pick.m = +b.dataset.pm; pick.open = null; drawPicker(); }
+  else if (b.dataset.py) { pick.y = +b.dataset.py; pick.open = null; drawPicker(); }
   else if (b.dataset.yp) { var next = pick.page + +b.dataset.yp; if (next <= RANGE[pick.cal][1] && next + 11 >= RANGE[pick.cal][0]) { pick.page = next; drawPicker(); } }
   else if (b.id === 'apply') applyPlan();
   else if (b.id === 'start') startCompass();

@@ -243,3 +243,8 @@ nav button.on svg .f{opacity:.38}
 .pk.years{grid-template-columns:repeat(4,1fr)}
 .pk button{padding:0 2px;font-size:14px;background:color-mix(in srgb,var(--a) 10%,var(--card))}
 .pk button.on{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700}
+
+.dmy{display:flex;gap:6px;margin-top:8px}
+.dmy button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.35;padding:4px 2px;background:color-mix(in srgb,var(--a) 10%,var(--card))}
+.dmy small{font-size:11px;color:var(--soft)}.dmy b{font-size:16px;white-space:nowrap}
+.dmy button.on{background:linear-gradient(135deg,var(--a),var(--b));color:#fff}.dmy button.on small{color:#fff}
