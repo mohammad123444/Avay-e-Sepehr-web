@@ -113,7 +113,7 @@ function hero() {
   var open = notesOf(now).filter(function (x) { return !x.done; }).length;
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
   return '<section class="hero sky-' + sky + '">' + orb(sky, now) + '<button class="icon share" data-share aria-label="فرستادن تاریخ امروز">' + icon('M12 15V4M8 7.500 12 3.500l4 4M5 12v7h14v-7') + '</button>' +
-    '<div class="sub">امروز ' + WEEK[C.weekday(now)] + '</div><div class="num">' + fa(j.jd) + '</div><div class="month">' + MONTHS[j.jm - 1] + ' ' + fa(j.jy) + '</div>' +
+    '<div class="sub">امروز ' + WEEK[C.weekday(now)] + '</div><div class="date"><div class="num">' + fa(j.jd) + '</div><div class="month">' + MONTHS[j.jm - 1] + ' ' + fa(j.jy) + '</div></div>' +
     '<div class="sub">' + dates(now).h + ' · ' + dates(now).g + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
     (n ? '<div class="next"><span>تا <em id="next-name" style="font-style:normal">' + n.name + '</em> · ' + esc(state.city[0]) + '</span><b id="left">' + span(n.left) + '</b></div>' : '') + '</section>';
 }
@@ -160,7 +160,7 @@ function zoneHours(jdn, name) {
 }
 function cityPicker() {
   return '<div class="card"><h2>' + esc(state.city[0]) + ' <span class="soft">' + esc(state.city[3]) + '</span></h2>' +
-    '<input id="search" placeholder="جست‌وجوی شهر یا استان" aria-label="جست‌وجوی شهر"><div id="found"></div><button class="pill gap" id="gps">نزدیک‌ترین شهر به من</button></div>';
+    '<div class="find"><input id="search" placeholder="جست‌وجوی شهر یا استان" aria-label="جست‌وجوی شهر"><button class="icon" id="gps" aria-label="نزدیک‌ترین شهر به من" title="نزدیک‌ترین شهر به من"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="found"></div></div>';
 }
 screens.prayer = function () {
   var t = timesOf(selected), n = nextPrayer();
@@ -182,7 +182,7 @@ function declination() { var c = state.city; return c[3] === 'خارج از ای
 screens.qibla = function () {
   var c = state.city, q = C.qibla(c[1], c[2]), marks = '';
   for (var a = 0; a < 360; a += 15) if (a % 90) marks += '<line class="tick" x1="130" y1="12" x2="130" y2="' + (a % 45 ? 19 : 24) + '" transform="rotate(' + a + ' 130 130)"/>';
-  [['ش', 0], ['خ', 90], ['ج', 180], ['غ', 270]].forEach(function (x) {
+  [['ش', 0], ['ش', 90], ['ج', 180], ['غ', 270]].forEach(function (x) {
     marks += '<text class="' + (x[1] ? '' : 'north') + '" x="130" y="24" transform="rotate(' + x[1] + ' 130 130)">' + x[0] + '</text>';
   });
   return cityPicker() + '<div class="card center"><h2>قبله: ' + fa(Math.round(q)) + ' درجه از شمال</h2>' +
