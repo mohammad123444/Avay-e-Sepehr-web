@@ -261,3 +261,11 @@ nav button.on svg .f{opacity:.38}
 [data-page=work] .tiles{gap:5px;margin-top:4px}
 [data-page=work] .tiles div{padding:2px}
 [data-page=work] .tiles b{font-size:15px}
+
+/* تاریخ میلادی در گوشهٔ خانه */
+.month .day small.g{position:absolute;left:5px;bottom:3px;margin:0;font-size:9px;line-height:1}
+.month .day:has(small.g) b{padding-bottom:8px}
+
+.startpick{width:100%;max-width:420px;max-height:100%;overflow:auto}
+.startpick h2{text-align:center}
+.month.startpick h2{color:#fff;margin:0;flex:1}

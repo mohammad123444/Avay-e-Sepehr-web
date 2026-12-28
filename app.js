@@ -57,7 +57,7 @@ function monthGrid(withWork) {
       (w && w.work ? ' work' : '') + (w && w.leave ? ' leave' : '');
     var sub = !withWork ? fa(C.d2g(jdn).gd) : !w ? '' : w.work ? SHORT[w.shift] : w.leave ? LEAVE[w.leave] || '' : '';
     var dot = !withWork && notesOf(jdn).some(function (n) { return !n.done; }) ? '<i></i>' : '';
-    html += '<button class="' + cls + '" data-day="' + jdn + '">' + dot + '<b>' + fa(d + 1) + '</b><small>' + (sub || '&nbsp;') + '</small></button>';
+    html += '<button class="' + cls + '" data-day="' + jdn + '">' + dot + '<b>' + fa(d + 1) + '</b><small' + (withWork ? '' : ' class="g"') + '>' + (sub || '&nbsp;') + '</small></button>';
   }
   return html + '</div>' + (withWork ? '<div class="legend"><span style="--c:var(--work)">کاری</span><span style="--c:var(--leave)">مرخصی و ماموریت</span></div>' : '') + '</div>';
 }
@@ -335,7 +335,7 @@ screens.work = function () {
         '<button type="button" data-drop="' + i + '" aria-label="حذف مرحلهٔ ' + n + '"' + (stages.length < 2 ? ' disabled' : '') + '>✕</button></div>';
     }).join('') +
     (stages.length < 12 ? '<button type="button" class="pill gap" id="add-stage">＋ افزودن مرحله</button>' : '') +
-    '<label>شروعِ مرحلهٔ ۱ (سال/ماه/روز)<input id="from-date" value="' + (startText !== null ? esc(startText) : fa(s.jy + '/' + s.jm + '/' + s.jd)) + '"></label>' +
+    '<label>شروعِ مرحلهٔ ۱ (برای انتخاب لمس کنید)<input id="from-date" readonly inputmode="none" value="' + (startText !== null ? esc(startText) : fa(s.jy + '/' + s.jm + '/' + s.jd)) + '"></label>' +
     '<label class="check"><input type="checkbox" id="friday"' + (p.offWeekdays.indexOf(6) >= 0 ? ' checked' : '') + '>جمعه‌ها تعطیل</label>' +
     '<label class="check"><input type="checkbox" id="holidays"' + (p.offOnHolidays ? ' checked' : '') + '>تعطیلات رسمی تعطیل</label><button class="main gap" id="apply">ثبت برنامه</button>', !p.enabled);
 };
@@ -349,7 +349,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۰</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۴</p>';
 };
 
 function applyTheme() {
@@ -362,13 +362,6 @@ function toast(html, keep) {
   t.innerHTML = html; t.hidden = false;
   clearTimeout(toast.timer);
   if (!keep) toast.timer = setTimeout(function () { t.hidden = true; }, 2500);
-}
-function shareToday() {
-  var now = today(), d = dates(now);
-  var text = 'امروز ' + WEEK[C.weekday(now)] + ' ' + d.s + '\n' + d.g + '\n' + d.h +
-    C.occasions(now, DATA).map(function (o) { return '\n• ' + o.title; }).join('');
-  if (navigator.share) navigator.share({ text: text }).catch(function () {});
-  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('تاریخ امروز کپی شد.'); });
 }
 var lastFal = -1;
 function showFal(result) {
@@ -412,6 +405,43 @@ function convert() {
 function chooseCity(city) { state.city = city.slice(0, 4); save(); render(); }
 
 var stages = null, startText = null;
+/* انتخاب تاریخ شروع از روی تقویم */
+var startView = null, startSel = 0;
+function drawStart() {
+  var y = startView.y, m = startView.m, first = C.j2d(y, m, 1), html = '';
+  ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(function (w, i) { html += '<span class="head' + (i === 6 ? ' off' : '') + '">' + w + '</span>'; });
+  for (var i = 0; i < C.weekday(first); i++) html += '<span></span>';
+  for (var d = 0; d < C.monthLength(y, m); d++) {
+    var j = first + d;
+    html += '<button type="button" class="day' + (C.weekday(j) === 6 || holiday(j) ? ' off' : '') + (j === today() ? ' today' : '') + (j === startSel ? ' sel' : '') + '" data-sd="' + j + '"><b>' + fa(d + 1) + '</b></button>';
+  }
+  var box = document.getElementById('overlay');
+  box.innerHTML = '<div class="card month startpick" role="dialog" aria-modal="true" aria-label="تاریخ شروع"><div class="row"><button type="button" class="icon" data-sg="-1" aria-label="ماه قبل">' + RIGHT + '</button><h2>' + MONTHS[m - 1] + ' ' + fa(y) +
+    '</h2><button type="button" class="icon" data-sg="1" aria-label="ماه بعد">' + LEFT + '</button></div><div class="grid">' + html + '</div><button type="button" class="main gap" data-sc>بستن</button></div>';
+  box.hidden = false;
+}
+document.addEventListener('click', function (e) {
+  if (e.target.id === 'from-date') {
+    var v = latin(e.target.value).split('/').map(Number);
+    startSel = v.length === 3 && v[0] && v[1] ? C.j2d(v[0], v[1], v[2]) : today();
+    var j = C.d2j(startSel);
+    startView = { y: j.jy, m: j.jm };
+    e.target.blur();
+    drawStart();
+    return;
+  }
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.sg) {
+    var n = startView.y * 12 + startView.m - 1 + +b.dataset.sg;
+    if (n >= 1300 * 12 && n < 1601 * 12) { startView = { y: Math.floor(n / 12), m: n % 12 + 1 }; drawStart(); }
+  } else if (b.dataset.sd) {
+    var p = C.d2j(+b.dataset.sd);
+    startText = fa(p.jy + '/' + p.jm + '/' + p.jd);
+    document.getElementById('from-date').value = startText;
+    document.getElementById('overlay').hidden = true;
+  } else if (b.hasAttribute('data-sc')) document.getElementById('overlay').hidden = true;
+});
 /* آنچه در فرم نوشته شده پیش از بازسازیِ صفحه نگه داشته می‌شود */
 function readStages() {
   var hoursIn = document.querySelectorAll('.st-hours'), days = document.querySelectorAll('.st-days');
@@ -470,7 +500,7 @@ function turnMonth(by) {
   shown = { jy: Math.floor(t / 12), jm: C.fmod(t, 12) + 1, jd: 1 }; selected = C.j2d(shown.jy, shown.jm, 1); render();
 }
 var touch = null;
-document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month:not(.startpick)') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', function (e) {
   if (!touch) return;
   var dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
@@ -491,7 +521,6 @@ document.addEventListener('click', function (e) {
   if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'prayer') selected = today(); shown = C.d2j(selected); render(); window.scrollTo(0, 0); }
   else if (b.dataset.fal) { if (b.dataset.fal === 'draw') showFal(true); else document.getElementById('overlay').hidden = true; }
   else if (b.id === 'fal') showFal(false);
-  else if (b.hasAttribute('data-share')) shareToday();
   else if (b.dataset.jump) { selected = +b.dataset.jump; shown = C.d2j(selected); render(); }
   else if (b.dataset.del) {
     var list = notesOf(selected);
