@@ -112,7 +112,7 @@ function hero() {
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
   var two = function (v) { return ('0' + v).slice(-2); }, h = C.hijri(now), g = C.d2g(now);
   var date = function (key, words, y, m, d, cls) {
-    return '<button type="button" class="' + cls + '" data-num="' + key + '">' + (numeric[key] ? '<bdi dir="ltr">' + fa(two(d) + '/' + two(m) + '/' + y) + '</bdi>' : words) + '</button>';
+    return '<button type="button" class="' + cls + '" data-num="' + key + '">' + (numeric[key] ? '<bdi dir="ltr">' + fa(y + '/' + two(m) + '/' + two(d)) + '</bdi>' : words) + '</button>';
   };
   return '<section class="hero sky-' + sky + '"><div class="today-line">امروز ' + WEEK[C.weekday(now)] + ' ' + date('s', dates(now).s, j.jy, j.jm, j.jd, 'main-date') + '</div>' +
     '<div class="others">' + date('h', dates(now).h, h.hy, h.hm, h.hd, '') + date('g', dates(now).g, g.gy, g.gm, g.gd, '') + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
@@ -279,7 +279,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۰.۶</p>';
 };
 
 function applyTheme() {

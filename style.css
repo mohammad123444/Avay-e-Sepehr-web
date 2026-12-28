@@ -211,7 +211,7 @@ nav button.on svg .f{opacity:.38}
 
 /* تقویمِ کشیده با جداکنندهٔ باریک */
 .month .grid{gap:4px}
-.month .day{min-height:62px;border:1px solid color-mix(in srgb,var(--a) 38%,var(--card))}
+.month .day{min-height:50px;border:1px solid color-mix(in srgb,var(--a) 38%,var(--card))}
 .month .day b{font-size:18px;font-feature-settings:normal}
 .month .day small{font-size:10px;margin-top:2px}
 .month .day.off{border-color:color-mix(in srgb,var(--red) 42%,var(--card))}
