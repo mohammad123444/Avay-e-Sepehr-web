@@ -228,3 +228,18 @@ nav button.on svg .f{opacity:.38}
 #compass text.north{fill:#ff6b77}
 #compass .rose path{fill:#f1d183;opacity:.34}
 #compass .rose path.half{opacity:.14}
+
+/* مناسبت‌ها و تبدیل تاریخ */
+.seek{display:flex;align-items:center;gap:8px;margin-top:6px;padding:0 12px;border-radius:14px;background:color-mix(in srgb,var(--a) 10%,var(--card))}
+.seek svg{width:21px;height:21px;flex:none;fill:none;stroke:var(--a);stroke-width:2.2;stroke-linecap:round}
+.seek input{margin:0;padding:0;background:none}
+#occ-list{max-height:46vh;overflow:auto;margin-top:6px}
+#occ-list .occ em{min-width:84px;text-align:start}
+.wheel{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;padding:44px 0;scroll-padding:44px 0;border-radius:16px;overscroll-behavior:contain;scrollbar-width:none;background:linear-gradient(transparent 44px,color-mix(in srgb,var(--a) 20%,transparent) 44px 88px,transparent 88px)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel button{display:block;width:100%;height:44px;min-height:44px;background:none;scroll-snap-align:center;color:var(--soft)}
+.wheel button.on{color:var(--text);font-size:22px;font-weight:800}
+.pk{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:4px}
+.pk.years{grid-template-columns:repeat(4,1fr)}
+.pk button{padding:0 2px;font-size:14px;background:color-mix(in srgb,var(--a) 10%,var(--card))}
+.pk button.on{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700}

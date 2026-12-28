@@ -138,20 +138,79 @@ function folded(id, title, body, open) {
   if (opened[id] === undefined) opened[id] = !!open;
   return '<details class="card" data-fold="' + id + '"' + (opened[id] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
 }
+var norm = function (t) { return latin(t).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '').replace(/آ/g, 'ا'); };
+var SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>';
 function monthOccasions() {
-  var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), rows = '';
-  for (var d = 0; d < len; d++) C.occasions(start + d, DATA).forEach(function (o) {
-    rows += '<div class="occ' + (o.off ? ' red' : '') + '"><em>' + fa(d + 1) + '</em><span>' + esc(o.title) + '</span></div>';
-  });
-  return folded('occ', 'مناسبت‌های ' + MONTHS[shown.jm - 1], rows || '<p class="soft">مناسبتی ثبت نشده است.</p>');
+  var rows = '';
+  for (var m = 1; m <= 12; m++) {
+    var start = C.j2d(shown.jy, m, 1), len = C.monthLength(shown.jy, m);
+    for (var d = 0; d < len; d++) C.occasions(start + d, DATA).forEach(function (o) {
+      var when = fa(d + 1) + ' ' + MONTHS[m - 1];
+      rows += '<div class="occ' + (o.off ? ' red' : '') + '" data-m="' + m + '" data-q="' + esc(norm(when + o.title)) + '"><em>' + when + '</em><span>' + esc(o.title) + '</span></div>';
+    });
+  }
+  return folded('occ', 'همهٔ مناسبت‌ها', '<div class="seek">' + SEARCH + '<input id="occ-q" type="search" placeholder="جست‌وجوی مناسبت" aria-label="جست‌وجوی مناسبت"></div><div id="occ-list">' + rows + '<p class="soft" id="occ-none" hidden>مناسبتی پیدا نشد.</p></div>');
 }
+
+/* تبدیل تاریخ: روز چرخان، ماه و سال جدولی */
+var pick = null;
+function partsOf(cal, jdn) {
+  if (cal === 's') { var j = C.d2j(jdn); return { cal: cal, y: j.jy, m: j.jm, d: j.jd }; }
+  if (cal === 'g') { var g = C.d2g(jdn); return { cal: cal, y: g.gy, m: g.gm, d: g.gd }; }
+  var h = C.hijri(jdn); return { cal: cal, y: h.hy, m: h.hm, d: h.hd };
+}
+var RANGE = { s: [1200, 1600], g: [1800, 2200], h: [1318, 1500] };
+function lengthOf(p) { return p.cal === 's' ? C.monthLength(p.y, p.m) : p.cal === 'g' ? new Date(p.y, p.m, 0).getDate() : 30; }
+function pickerHtml() {
+  var p = pick || (pick = partsOf('s', today())), names = p.cal === 's' ? MONTHS : p.cal === 'g' ? GMONTHS : HMONTHS;
+  p.d = Math.min(p.d, lengthOf(p));
+  if (p.page === undefined) p.page = p.y - 4;
+  var cell = function (key, v, text, on) { return '<button type="button" class="' + (on ? 'on' : '') + '" data-' + key + '="' + v + '">' + text + '</button>'; };
+  var days = '', months = '', years = '';
+  for (var d = 1; d <= lengthOf(p); d++) days += cell('pd', d, fa(d), d === p.d);
+  names.forEach(function (n, i) { months += cell('pm', i + 1, n, i + 1 === p.m); });
+  for (var y = p.page; y < p.page + 12; y++) if (y >= RANGE[p.cal][0] && y <= RANGE[p.cal][1]) years += cell('py', y, fa(y), y === p.y);
+  return '<p class="soft gap">روز</p><div class="wheel" id="wheel">' + days + '</div><p class="soft gap">ماه</p><div class="pk">' + months + '</div>' +
+    '<div class="row gap"><button type="button" class="icon" data-yp="-12" aria-label="سال‌های قبل">' + RIGHT + '</button><span class="soft">سال</span><button type="button" class="icon" data-yp="12" aria-label="سال‌های بعد">' + LEFT + '</button></div><div class="pk years">' + years + '</div>';
+}
+function placeWheel() {
+  var w = document.getElementById('wheel');
+  if (w && w.clientHeight) w.scrollTop = (pick.d - 1) * 44;
+}
+function drawPicker() {
+  document.getElementById('picker').innerHTML = pickerHtml();
+  placeWheel(); convert();
+}
+document.addEventListener('scroll', function (e) {
+  var w = e.target;
+  if (w.id !== 'wheel' || !w.clientHeight) return;
+  var d = Math.max(1, Math.min(w.children.length, Math.round(w.scrollTop / 44) + 1));
+  if (d === pick.d) return;
+  pick.d = d;
+  Array.prototype.forEach.call(w.children, function (b, i) { b.className = i === d - 1 ? 'on' : ''; });
+  convert();
+}, true);
+document.addEventListener('toggle', function (e) {
+  if (!e.target.open) return;
+  if (e.target.dataset.fold === 'conv') { placeWheel(); convert(); }
+  if (e.target.dataset.fold === 'occ') {
+    var list = document.getElementById('occ-list'), first = list.querySelector('[data-m="' + shown.jm + '"]');
+    if (first) list.scrollTop += first.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  }
+}, true);
+document.addEventListener('input', function (e) {
+  if (e.target.id !== 'occ-q') return;
+  var q = norm(e.target.value), found = 0;
+  document.querySelectorAll('#occ-list .occ').forEach(function (r) { r.hidden = r.dataset.q.indexOf(q) < 0; if (!r.hidden) found++; });
+  document.getElementById('occ-none').hidden = found > 0;
+  document.getElementById('occ-list').scrollTop = 0;
+});
 
 var screens = {};
 screens.calendar = function () {
   return hero() + monthGrid(false) + dayCard() + monthOccasions() +
-    folded('conv', 'تبدیل تاریخ', '<label>تقویمِ تاریخی که دارید<select id="from"><option value="s">شمسی</option><option value="g">میلادی</option><option value="h">قمری</option></select></label>' +
-      '<div class="mini"><input id="cd" inputmode="numeric" placeholder="روز" aria-label="روز"><input id="cm" inputmode="numeric" placeholder="ماه" aria-label="ماه"><input id="cy" inputmode="numeric" placeholder="سال" aria-label="سال"></div>' +
-      '<button class="main gap" id="convert">تبدیل</button><div id="result"></div>');
+    folded('conv', 'تبدیل تاریخ', '<label>تقویمِ تاریخی که دارید<select id="from">' + [['s', 'شمسی'], ['g', 'میلادی'], ['h', 'قمری']].map(function (o) { return '<option value="' + o[0] + '"' + (pick && pick.cal === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<div id="picker">' + pickerHtml() + '</div><div id="result"></div>');
 };
 
 function zoneHours(jdn, name) {
@@ -279,7 +338,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۰.۶</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۱.۰</p>';
 };
 
 function applyTheme() {
@@ -322,15 +381,18 @@ function render() {
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
+  if (tab === 'calendar') { placeWheel(); if (opened.conv) convert(); }
 }
 var value = function (id) { return latin(document.getElementById(id).value.trim()); };
 
 function convert() {
-  var y = +value('cy'), m = +value('cm'), d = +value('cd'), from = value('from'), out = document.getElementById('result'), jdn = null;
+  var out = document.getElementById('result'), jdn = null;
+  if (!out || !pick) return;
+  var y = pick.y, m = pick.m, d = pick.d;
   try {
-    if (from === 's' && y >= 1200 && y <= 1600 && m >= 1 && m <= 12 && d >= 1 && d <= C.monthLength(y, m)) jdn = C.j2d(y, m, d);
-    if (from === 'g' && y >= 1800 && y <= 2200) { var x = C.g2d(y, m, d), back = C.d2g(x); if (back.gm === m && back.gd === d) jdn = x; }
-    if (from === 'h' && y >= 1318 && y <= 1500) jdn = C.hijriToJdn(y, m, d);
+    if (pick.cal === 's') jdn = C.j2d(y, m, d);
+    else if (pick.cal === 'g') jdn = C.g2d(y, m, d);
+    else { var x = C.hijriToJdn(y, m, d), back = x === null ? null : C.hijri(x); if (back && back.hm === m && back.hd === d) jdn = x; }
   } catch (e) { jdn = null; }
   if (jdn === null) { out.innerHTML = '<p class="red">این تاریخ درست نیست.</p>'; return; }
   var all = dates(jdn);
@@ -421,7 +483,10 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
   else if (b.hasAttribute('data-today')) { selected = today(); shown = C.d2j(selected); render(); }
   else if (b.dataset.city) chooseCity(DATA.cities[+b.dataset.city]);
-  else if (b.id === 'convert') convert();
+  else if (b.dataset.pd) document.getElementById('wheel').scrollTo({ top: (b.dataset.pd - 1) * 44, behavior: 'smooth' });
+  else if (b.dataset.pm) { pick.m = +b.dataset.pm; drawPicker(); }
+  else if (b.dataset.py) { pick.y = +b.dataset.py; drawPicker(); }
+  else if (b.dataset.yp) { var next = pick.page + +b.dataset.yp; if (next <= RANGE[pick.cal][1] && next + 11 >= RANGE[pick.cal][0]) { pick.page = next; drawPicker(); } }
   else if (b.id === 'apply') applyPlan();
   else if (b.id === 'start') startCompass();
   else if (b.id === 'export') exportFile();
@@ -443,7 +508,8 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) {
   var id = e.target.id, p = state.plan;
-  if (id === 'school' || id === 'method' || id === 'theme') { state[id] = e.target.value; save(); render(); }
+  if (id === 'from') { pick = partsOf(e.target.value, today()); drawPicker(); }
+  else if (id === 'school' || id === 'method' || id === 'theme') { state[id] = e.target.value; save(); render(); }
   else if (e.target.dataset.done) { notesOf(selected)[+e.target.dataset.done].done = e.target.checked; save(); render(); }
   else if (id === 'own') {
     var v = e.target.value;
