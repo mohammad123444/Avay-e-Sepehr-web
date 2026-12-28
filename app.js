@@ -35,7 +35,7 @@ function save() {
 
 var state = load(), view = document.getElementById('view');
 var tab = 'calendar', selected = today(), shown = C.d2j(selected);
-var opened = {}, installEvent = null;
+var opened = {}, installEvent = null, numeric = state.numeric || {};
 var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
 var RIGHT = icon('M9 5l7 7-7 7'), LEFT = icon('M15 5l-7 7 7 7');
 var holiday = function (jdn) { return C.occasions(jdn, DATA).some(function (o) { return o.off; }); };
@@ -112,9 +112,12 @@ function hero() {
   if (w) chips.push('<span>' + (w.work ? SHIFTS[w.shift] + ' · ' + fa(w.hours) + ' ساعت' : LEAVE[w.leave] || 'امروز استراحت') + '</span>');
   var open = notesOf(now).filter(function (x) { return !x.done; }).length;
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
-  return '<section class="hero sky-' + sky + '">' + orb(sky, now) + '<button class="icon share" data-share aria-label="فرستادن تاریخ امروز">' + icon('M12 15V4M8 7.500 12 3.500l4 4M5 12v7h14v-7') + '</button>' +
-    '<div class="sub">امروز ' + WEEK[C.weekday(now)] + '</div><div class="date"><div class="num">' + fa(j.jd) + '</div><div class="month">' + MONTHS[j.jm - 1] + ' ' + fa(j.jy) + '</div></div>' +
-    '<div class="sub">' + dates(now).h + ' · ' + dates(now).g + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
+  var two = function (v) { return ('0' + v).slice(-2); }, h = C.hijri(now), g = C.d2g(now);
+  var date = function (key, words, y, m, d, cls) {
+    return '<button type="button" class="' + cls + '" data-num="' + key + '">' + (numeric[key] ? '<bdi dir="ltr">' + fa(two(d) + '/' + two(m) + '/' + y) + '</bdi>' : words) + '</button>';
+  };
+  return '<section class="hero sky-' + sky + '"><div class="today-line">امروز ' + WEEK[C.weekday(now)] + ' ' + date('s', dates(now).s, j.jy, j.jm, j.jd, 'main-date') + '</div>' +
+    '<div class="others">' + date('h', dates(now).h, h.hy, h.hm, h.hd, '') + date('g', dates(now).g, g.gy, g.gm, g.gd, '') + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
     (n ? '<div class="next"><span>تا <em id="next-name" style="font-style:normal">' + n.name + '</em> · ' + esc(state.city[0]) + '</span><b id="left">' + span(n.left) + '</b></div>' : '') + '</section>';
 }
 function dayCard() {
@@ -266,7 +269,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۲</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳</p>';
 };
 
 function applyTheme() {
@@ -306,6 +309,7 @@ function showFal(result) {
 function render() {
   applyTheme();
   view.innerHTML = screens[tab]();
+  if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
 }
@@ -402,6 +406,7 @@ document.addEventListener('click', function (e) {
   else if (b.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; render(); }
   else if (b.id === 'reload') location.reload();
   else if (b.dataset.day) { selected = +b.dataset.day; render(); }
+  else if (b.dataset.num) { numeric[b.dataset.num] = !numeric[b.dataset.num]; state.numeric = numeric; save(); render(); }
   else if (b.dataset.go) turnMonth(+b.dataset.go);
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
   else if (b.hasAttribute('data-today')) { selected = today(); shown = C.d2j(selected); render(); }

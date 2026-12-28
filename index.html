@@ -11,7 +11,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,11 +18,11 @@
 <div id="overlay" hidden></div>
 <div id="toast" role="status" hidden></div>
 <nav id="tabs">
-  <button data-tab="calendar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>تقویم</span></button>
-  <button data-tab="prayer"><svg viewBox="0 0 24 24"><path d="M5 21v-8c0-3 3.5-4 7-8 3.500 4 7 5 7 8v8M3 21h18M10 21v-3a2 2 0 0 1 4 0v3M12 5V2.500"/></svg><span>اوقات</span></button>
-  <button data-tab="qibla"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.500 8.500 13.500 13.500 8.500 15.500 10.500 10.500Z"/></svg><span>قبله</span></button>
-  <button data-tab="work"><svg viewBox="0 0 24 24"><rect x="3.5" y="7.500" width="17" height="12.500" rx="3"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 12.500h17"/></svg><span>کار</span></button>
-  <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 12h.010M12 12h.010M19 12h.010" stroke-width="3.500"/></svg><span>بیشتر</span></button>
+  <button data-tab="calendar"><svg viewBox="0 0 24 24"><rect class="f" x="3" y="4.5" width="18" height="16.5" rx="5"/><rect x="3" y="4.5" width="18" height="16.5" rx="5"/><path d="M8 2.5v4M16 2.5v4M3.5 9.5h17"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" stroke-width="2.6"/></svg><span>تقویم</span></button>
+  <button data-tab="prayer"><svg viewBox="0 0 24 24"><path class="f" d="M6 21V12c0-3 3-3.8 6-7 3 3.2 6 4 6 7v9Z"/><path d="M6 21V12c0-3 3-3.8 6-7 3 3.2 6 4 6 7v9M3 21h18M10 21v-3.5a2 2 0 0 1 4 0V21M12 5V2.5"/></svg><span>اوقات</span></button>
+  <button data-tab="qibla"><svg viewBox="0 0 24 24"><circle class="f" cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.3 5.7L8 16l2.3-5.7Z"/><path d="M12 12h.01" stroke-width="2.4"/></svg><span>قبله</span></button>
+  <button data-tab="work"><svg viewBox="0 0 24 24"><rect class="f" x="3" y="7" width="18" height="14" rx="4.5"/><rect x="3" y="7" width="18" height="14" rx="4.5"/><path d="M8.5 7V5.5a2.5 2.5 0 0 1 2.500-2.500h2a2.5 2.5 0 0 1 2.500 2.500V7M3.500 12.500c5 2.500 12 2.500 17 0M12 13v2.500"/></svg><span>کار</span></button>
+  <button data-tab="more"><svg viewBox="0 0 24 24"><rect class="f" x="3" y="3" width="7.5" height="7.5" rx="2.6"/><rect x="3" y="3" width="7.5" height="7.5" rx="2.6"/><rect class="f" x="3" y="13.5" width="7.5" height="7.5" rx="2.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2.6"/><rect class="f" x="13.5" y="3" width="7.5" height="7.5" rx="2.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2.6"/><rect class="f" x="13.5" y="13.5" width="7.5" height="7.5" rx="2.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2.6"/></svg><span>بیشتر</span></button>
 </nav>
 <script src="data.js"></script>
 <script src="fal.js"></script>
