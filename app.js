@@ -124,15 +124,14 @@ function dayCard() {
     .reduce(function (all, k) { return all.concat(notesOf(k).filter(function (n) { return !n.done; }).map(function (n) { return [k, n]; })); }, []).slice(0, 4);
   return '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div><div class="soft">' + d.g + ' · ' + d.h + '</div>' +
     list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
-    '</div><div class="card"><h2>یادداشت و کارها</h2>' +
+    '</div>' + (notes.length || upcoming.length ? '<div class="card"><h2>یادداشت و کارها</h2>' : '') +
     notes.map(function (n, i) {
       return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
     }).join('') +
-    '<form class="add"><input id="note" maxlength="200" placeholder="یادداشت یا کارِ این روز" aria-label="یادداشت تازه"><button type="submit">افزودن</button></form>' +
     (upcoming.length ? '<p class="soft gap">پیشِ رو</p>' + upcoming.map(function (x) {
       var j = C.d2j(x[0]);
       return '<button class="link" data-jump="' + x[0] + '">' + fa(j.jd) + ' ' + MONTHS[j.jm - 1] + ' · ' + esc(x[1].t) + '</button>';
-    }).join('') : '') + '</div>';
+    }).join('') : '') + (notes.length || upcoming.length ? '</div>' : '');
 }
 function folded(id, title, body, open) {
   if (opened[id] === undefined) opened[id] = !!open;
@@ -315,12 +314,9 @@ screens.work = function () {
   if (p.enabled) {
     var choice = !own ? '' : own.work ? (own.extra ? 'extra' : 'work') : own.leave || 'rest';
     var opt = function (v, t) { return '<option value="' + v + '"' + (v === choice ? ' selected' : '') + '>' + t + '</option>'; };
-    html += monthGrid(true) + '<div class="card"><div class="row"><h2>' + dates(selected).s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' +
-      '<div class="soft">' + (w && w.work ? SHIFTS[w.shift] + '، ' + fa(w.hours) + ' ساعت' : LEAVE[w && w.leave] || 'استراحت') + '</div>' +
-      '<label>وضعیت این روز<select id="own">' + opt('', 'طبق برنامه') + opt('work', 'کاری') + opt('rest', 'استراحت') + opt('entitled', 'مرخصی استحقاقی') + opt('sick', 'مرخصی استعلاجی') + opt('extra', 'کار در استراحت') + opt('bonus', 'مرخصی ارفاقی') + opt('mission', 'ماموریت اداری') + opt('sport', 'ماموریت ورزشی') + '</select></label>' +
-      '<label>ساعت کار واقعی (خالی: طبق برنامه)<input id="log" inputmode="decimal" value="' + (p.logs[selected] != null ? fa(p.logs[selected] / 60) : '') + '"></label></div>' +
+    html += monthGrid(true) +
       '<div class="card"><h2>گزارش ' + MONTHS[shown.jm - 1] + '</h2><div class="tiles">' +
-      [['روز کاری', fa(m.workDays)], ['ساعت برنامه', hours(m.planned).replace(' ساعت', '')], ['کارکرد تا امروز', hours(m.done).replace(' ساعت', '')], ['اضافه‌کاری', hours(m.over).replace(' ساعت', '')], ['روز مرخصی', fa(m.leave)], ['روز ماموریت', fa(m.mission)]]
+      [['روز موظفی', fa(m.workDays)], ['ساعت موظفی', hours(m.planned).replace(' ساعت', '')], ['ساعت تا امروز', hours(m.done).replace(' ساعت', '')], ['اضافه‌کاری', hours(m.over).replace(' ساعت', '')], ['روز مرخصی', fa(m.leave)], ['روز ماموریت', fa(m.mission)]]
         .map(function (r) { return '<div><b>' + r[1] + '</b><span>' + r[0] + '</span></div>'; }).join('') + '</div></div>';
   }
   var s = C.d2j(p.startJdn);
@@ -349,7 +345,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۴.۷</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۵.۱</p>';
 };
 
 function applyTheme() {
@@ -501,7 +497,7 @@ function turnMonth(by) {
 }
 var touch = null;
 /* تقویم کاری: ثبت مرخصی، ماموریت و کار در استراحت برای یک بازه */
-var KINDS = { entitled: 'مرخصی استحقاقی', sick: 'مرخصی استعلاجی', bonus: 'مرخصی ارفاقی', mission: 'ماموریت اداری', sport: 'ماموریت ورزشی', extra: 'کار در استراحت', clear: 'حذف ثبت (طبق برنامه)' };
+var KINDS = { entitled: 'مرخصی استحقاقی', sick: 'مرخصی استعلاجی', bonus: 'مرخصی ارفاقی', mission: 'ماموریت اداری', sport: 'ماموریت ورزشی', extra: 'کار در استراحت', hours: 'ثبت ساعت بیشتر / کمتر', clear: 'حذف ثبت (طبق برنامه)' };
 var range = null, press = null;
 function sheet(title, body) {
   var box = document.getElementById('overlay');
@@ -509,12 +505,27 @@ function sheet(title, body) {
   box.hidden = false;
 }
 var choiceButton = function (key, text) { return '<button type="button" class="opt k-' + key + '" data-wk="' + key + '"><i>' + (ICONS[key] || '') + '</i><span>' + text + '</span><em>‹</em></button>'; };
-var ICONS = { leave: '🌴', trip: '💼', extra: '⏱', clear: '🗑', entitled: '🌴', sick: '🩺', bonus: '🎁', mission: '🏢', sport: '🏅' };
+var ICONS = { leave: '🌴', trip: '💼', extra: '⏱', hours: '±', clear: '🗑', entitled: '🌴', sick: '🩺', bonus: '🎁', mission: '🏢', sport: '🏅' };
 function openWork(jdn) {
   selected = jdn; render();
   var j = C.d2j(jdn);
   range = { a: jdn, b: jdn, open: true, y: j.jy, m: j.jm };
-  sheet(dates(jdn).s, choiceButton('leave', 'مرخصی') + choiceButton('trip', 'ماموریت') + choiceButton('extra', KINDS.extra) + (state.plan.exceptions[jdn] ? choiceButton('clear', KINDS.clear) : ''));
+  sheet(dates(jdn).s, (C.workDay(Object.assign({}, state.plan, { exceptions: {} }), jdn, holiday).work ? choiceButton('leave', 'مرخصی') + choiceButton('trip', 'ماموریت') : choiceButton('extra', KINDS.extra)) + choiceButton('hours', KINDS.hours) + (state.plan.exceptions[jdn] || state.plan.logs[jdn] != null ? choiceButton('clear', KINDS.clear) : ''));
+}
+function scheduled() { var w = C.workDay(state.plan, selected, holiday); return w && w.work ? w.hours * 60 : 0; }
+function openHours() {
+  var field = function (id, label) { return '<label>' + label + '<input id="' + id + '" inputmode="numeric" placeholder="۰"></label>'; };
+  sheet('ساعت ' + dates(selected).s, '<p class="soft">موظفی این روز: ' + hours(scheduled()) + '</p>' + field('hr-h', 'ساعت') + field('hr-m', 'دقیقه') +
+    '<button type="button" class="main gap" data-hr="1">ثبت ساعت بیشتر</button><button type="button" class="main gap" data-hr="-1">ثبت ساعت کمتر</button>');
+}
+function saveHours(sign) {
+  var read = function (id) { return Number(latin(document.getElementById(id).value || '0')); };
+  var h = read('hr-h'), m = read('hr-m'), delta = h * 60 + m, base = scheduled();
+  if (!(h >= 0 && m >= 0 && m < 60 && delta > 0 && delta <= 1440)) { toast('ساعت و دقیقه را درست وارد کنید.'); return; }
+  if (sign < 0 && delta > base) { toast('کمتر از صفر نمی‌شود.'); return; }
+  state.plan.logs[selected] = base + sign * delta;
+  document.getElementById('overlay').hidden = true;
+  save(); render(); toast('ساعت ثبت شد.');
 }
 function drawRange() {
   var y = range.y, m = range.m, first = C.j2d(y, m, 1), html = '';
@@ -553,7 +564,9 @@ document.addEventListener('click', function (e) {
   var k = b.dataset.wk;
   if (k === 'leave') sheet('مرخصی', ['entitled', 'sick', 'bonus'].map(function (x) { return choiceButton(x, KINDS[x]); }).join(''));
   else if (k === 'trip') sheet('ماموریت', ['mission', 'sport'].map(function (x) { return choiceButton(x, KINDS[x]); }).join(''));
-  else if (k === 'clear') { delete state.plan.exceptions[selected]; document.getElementById('overlay').hidden = true; save(); render(); }
+  else if (k === 'hours') openHours();
+  else if (b.dataset.hr) saveHours(+b.dataset.hr);
+  else if (k === 'clear') { delete state.plan.exceptions[selected]; delete state.plan.logs[selected]; document.getElementById('overlay').hidden = true; save(); render(); }
   else if (k) { range.kind = k; drawRange(); }
   else if (b.dataset.rg) { var n = range.y * 12 + range.m - 1 + +b.dataset.rg; range.y = Math.floor(n / 12); range.m = n % 12 + 1; drawRange(); }
   else if (b.hasAttribute('data-save')) saveRange();
@@ -728,8 +741,18 @@ document.addEventListener('change', function (e) {
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js');
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+    var check = function () { if (!document.hidden) reg.update().catch(function () {}); };
+    check();
+    document.addEventListener('visibilitychange', check);
+  });
+  var updating = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!had || updating) { had = true; return; }
+    updating = true;
+    var busy = !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (busy) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); else location.reload();
+  });
 }
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; if (tab === 'more') render(); });
 if (window.matchMedia && matchMedia('(prefers-color-scheme: light)').addEventListener) matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
