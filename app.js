@@ -224,7 +224,7 @@ function zoneHours(jdn, name) {
 }
 function cityPicker() {
   return '<div class="card"><h2>' + esc(state.city[0]) + ' <span class="soft">' + esc(state.city[3]) + '</span></h2>' +
-    '<div class="find"><input id="search" placeholder="جست‌وجوی شهر یا استان" aria-label="جست‌وجوی شهر"><button class="icon" id="gps" aria-label="نزدیک‌ترین شهر به من" title="نزدیک‌ترین شهر به من"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="found"></div></div>';
+    '<div class="find"><input id="search" placeholder="شهر، بخش یا روستا" aria-label="جست‌وجوی شهر"><button class="icon" id="gps" aria-label="نزدیک‌ترین شهر به من" title="نزدیک‌ترین شهر به من"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="found"></div></div>';
 }
 screens.prayer = function () {
   var t = timesOf(selected), n = nextPrayer();
@@ -341,7 +341,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۱.۱</p>';
+    '<button class="main gap" data-share>فرستادن تاریخ امروز</button><p class="soft center">آوای سپهر · نسخهٔ وب ۳.۳.۰</p>';
 };
 
 function applyTheme() {
@@ -486,6 +486,8 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
   else if (b.hasAttribute('data-today')) { selected = today(); shown = C.d2j(selected); render(); }
   else if (b.dataset.city) chooseCity(DATA.cities[+b.dataset.city]);
+  else if (b.id === 'online') searchOnline();
+  else if (b.dataset.place) chooseCity(found[+b.dataset.place].slice(0, 4));
   else if (b.dataset.open) { pick.open = pick.open === b.dataset.open ? null : b.dataset.open; if (pick.open === 'y') pick.page = pick.y - 4; drawPicker(); }
   else if (b.dataset.pd) { pick.d = +b.dataset.pd; pick.open = null; drawPicker(); }
   else if (b.dataset.pm) { pick.m = +b.dataset.pm; pick.open = null; drawPicker(); }
@@ -508,8 +510,36 @@ document.addEventListener('input', function (e) {
   var q = fold(e.target.value), list = '';
   if (q) DATA.cities.map(function (c, i) { return [c, i]; }).filter(function (x) { return fold(x[0][0]).indexOf(q) >= 0 || fold(x[0][3]).indexOf(q) >= 0; })
     .slice(0, 8).forEach(function (x) { list += '<label></label><button data-city="' + x[1] + '">' + x[0][0] + ' · ' + x[0][3] + '</button>'; });
+  if (e.target.value.trim().length > 1) list += '<button type="button" class="main gap" id="online">جست‌وجوی بخش و روستا (آنلاین)</button><div id="places"></div>';
   document.getElementById('found').innerHTML = list;
 });
+/* بخش‌ها و روستاها مثل نسخهٔ اصلی، از Open-Meteo؛ فقط با زدن دکمه */
+var found = [], asked = {}, lastAsk = 0;
+function showPlaces(list) {
+  var box = document.getElementById('places');
+  if (!box) return;
+  found = list;
+  box.innerHTML = list.length ? list.map(function (c, i) { return '<button type="button" class="link" data-place="' + i + '">' + esc(c[0]) + ' <span class="soft">' + esc(c[4]) + '</span></button>'; }).join('') + '<p class="soft">داده‌ها: Open-Meteo / GeoNames</p>' : '<p class="soft">جایی با این نام پیدا نشد.</p>';
+}
+function searchOnline() {
+  var q = document.getElementById('search').value.trim(), box = document.getElementById('places');
+  if (q.length < 2 || !box) return;
+  if (asked[q]) return showPlaces(asked[q]);
+  if (Date.now() - lastAsk < 1100) return;
+  lastAsk = Date.now();
+  box.innerHTML = '<p class="soft">در حال جست‌وجو…</p>';
+  fetch('https://geocoding-api.open-meteo.com/v1/search?count=15&language=fa&format=json&countryCode=IR&name=' + encodeURIComponent(q))
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (data) {
+      asked[q] = (data.results || []).map(function (x) {
+        var county = x.admin2 && x.admin2 !== x.name ? x.admin2 : '', province = (x.admin1 || 'ایران').replace(/^استان /, '');
+        return [county ? x.name + ' (' + county + ')' : x.name, x.latitude, x.longitude, province, province];
+      });
+      if (document.getElementById('search') && document.getElementById('search').value.trim() === q) showPlaces(asked[q]);
+    })
+    .catch(function () { var b = document.getElementById('places'); if (b) b.innerHTML = '<p class="red">جست‌وجوی آنلاین انجام نشد. اینترنت را بررسی کنید.</p>'; });
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'search') searchOnline(); });
 document.addEventListener('change', function (e) {
   var id = e.target.id, p = state.plan;
   if (id === 'from') { pick = partsOf(e.target.value, today()); drawPicker(); }
@@ -542,6 +572,30 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 if (window.matchMedia && matchMedia('(prefers-color-scheme: light)').addEventListener) matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
 /* شمارش معکوس؛ صفحه فقط وقتی وقتِ شرعی رد شود یا روز عوض شود از نو ساخته می‌شود. */
 var seen = null;
+/* تاریخ قمری و مناسبت‌ها از همان فایلِ نسخهٔ اصلی به‌روز می‌شود؛ آخرین نسخهٔ سالم روی گوشی می‌ماند. */
+(function () {
+  var STORE = 'avaye-remote-cal';
+  var SOURCES = ['https://cdn.jsdelivr.net/gh/mohammad123444/download-Avay-e.Sepehr@main/calendar/occasions.json',
+    'https://raw.githubusercontent.com/mohammad123444/download-Avay-e.Sepehr/main/calendar/occasions.json'];
+  function apply(d) {
+    var used = false;
+    if (d && d.hijriMonthStarts) used = C.setHijriTable(d.hijriMonthStarts);
+    ['religious', 'shamsi', 'gregorian'].forEach(function (name) {
+      var list = d && d[name];
+      if (Array.isArray(list) && list.length && list.every(function (x) { return x && x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31 && typeof x.title === 'string'; })) {
+        DATA[name] = list.map(function (x) { return [x.m, x.d, x.title, x.off ? 1 : 0]; }); used = true;
+      }
+    });
+    return used;
+  }
+  try { if (apply(JSON.parse(localStorage.getItem(STORE)))) render(); } catch (e) { /* هنوز چیزی ذخیره نشده */ }
+  (function next(i) {
+    if (i >= SOURCES.length) return;
+    fetch(SOURCES[i], { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { if (apply(d)) { try { localStorage.setItem(STORE, JSON.stringify(d)); } catch (e) { /* حافظه پر است */ } render(); } })
+      .catch(function () { next(i + 1); });
+  })(0);
+})();
 setInterval(function () {
   var el = document.getElementById('left');
   if (!el || document.hidden) return;

@@ -57,7 +57,7 @@ function weekday(jdn) { return fmod(jdn + 2, 7); }
 
 /* قمری: جدول ام‌القرای مرورگر؛ مثل گوشی اندروید. */
 var hijriFormat = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
-function hijri(jdn) {
+function umm(jdn) {
   var g = d2g(jdn), out = {};
   hijriFormat.formatToParts(new Date(Date.UTC(g.gy, g.gm - 1, g.gd, 12))).forEach(function (p) {
     if (p.type === 'month') out.hm = +p.value;
@@ -65,6 +65,42 @@ function hijri(jdn) {
     else if (p.type === 'year' || p.type === 'relatedYear') out.hy = parseInt(p.value, 10);
   });
   return out;
+}
+/* اولِ ماه‌های قمری طبق تقویم رسمی ایران (از داده‌های نسخهٔ اصلی)؛ فایلِ به‌روزرسانی جایگزینش می‌شود. */
+var BUILTIN = { '1448-07': '2026-12-11', '1448-08': '2027-01-10', '1448-09': '2027-02-08', '1448-10': '2027-03-10' };
+var table = [];
+function setHijriTable(starts) {
+  try {
+    var rows = Object.keys(starts).map(function (k) {
+      var m = k.split('-').map(Number), g = String(starts[k]).split('-').map(Number);
+      return { key: m[0] * 12 + m[1] - 1, jdn: g2d(g[0], g[1], g[2]) };
+    }).sort(function (a, b) { return a.jdn - b.jdn; });
+    if (!rows.length) return false;
+    for (var i = 1; i < rows.length; i++) {
+      var gap = rows[i].jdn - rows[i - 1].jdn;
+      if (rows[i].key !== rows[i - 1].key + 1 || gap < 29 || gap > 30) return false;
+    }
+    table = rows; return true;
+  } catch (e) { return false; }
+}
+function monthOf(key, day) { return { hy: Math.floor(key / 12), hm: key % 12 + 1, hd: day }; }
+function hijri(jdn) {
+  var first = table[0], last = table[table.length - 1];
+  if (!first) return umm(jdn);
+  if (jdn >= last.jdn) {
+    var guess = Math.round(1948440 + (Math.floor(last.key / 12) - 1) * 354.367 + (last.key % 12) * 29.53), own = null;
+    for (var k = -5; k <= 5 && own === null; k++) { var h = umm(guess + k); if (h.hd === 1 && (h.hy * 12 + h.hm - 1) === last.key) own = guess + k; }
+    return umm(jdn - (own === null ? 0 : last.jdn - own));
+  }
+  if (jdn >= first.jdn) {
+    var i = table.length - 1;
+    while (table[i].jdn > jdn) i--;
+    return monthOf(table[i].key, jdn - table[i].jdn + 1);
+  }
+  var u = umm(jdn);
+  if (u.hy * 12 + u.hm - 1 < first.key) return u;
+  var before = hijri(jdn - 1);
+  return { hy: before.hy, hm: before.hm, hd: before.hd + 1 };
 }
 function hijriToJdn(hy, hm, hd) {
   var guess = Math.round(1948440 + (hy - 1) * 354.367 + (hm - 1) * 29.53 + hd - 1);
@@ -191,7 +227,8 @@ function monthSummary(plan, jy, jm, today, isHoliday) {
   return out;
 }
 
-var api = { g2d: g2d, d2g: d2g, j2d: j2d, d2j: d2j, monthLength: monthLength, weekday: weekday, hijri: hijri, hijriToJdn: hijriToJdn,
+setHijriTable(BUILTIN);
+var api = { setHijriTable: setHijriTable, g2d: g2d, d2g: d2g, j2d: j2d, d2j: d2j, monthLength: monthLength, weekday: weekday, hijri: hijri, hijriToJdn: hijriToJdn,
   occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
