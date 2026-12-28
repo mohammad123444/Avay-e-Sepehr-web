@@ -6,6 +6,7 @@
 <title>آوای سپهر</title>
 <meta name="theme-color" content="#0f1533">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="آوای سپهر">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,14 +15,17 @@
 </head>
 <body>
 <main id="view"></main>
+<div id="overlay" hidden></div>
+<div id="toast" role="status" hidden></div>
 <nav id="tabs">
-  <button data-tab="calendar">تقویم</button>
-  <button data-tab="prayer">اوقات شرعی</button>
-  <button data-tab="qibla">قبله</button>
-  <button data-tab="work">کار</button>
-  <button data-tab="more">بیشتر</button>
+  <button data-tab="calendar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>تقویم</span></button>
+  <button data-tab="prayer"><svg viewBox="0 0 24 24"><path d="M5 21v-8c0-3 3.5-4 7-8 3.500 4 7 5 7 8v8M3 21h18M10 21v-3a2 2 0 0 1 4 0v3M12 5V2.500"/></svg><span>اوقات</span></button>
+  <button data-tab="qibla"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.500 8.500 13.500 13.500 8.500 15.500 10.500 10.500Z"/></svg><span>قبله</span></button>
+  <button data-tab="work"><svg viewBox="0 0 24 24"><rect x="3.5" y="7.500" width="17" height="12.500" rx="3"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 12.500h17"/></svg><span>کار</span></button>
+  <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 12h.010M12 12h.010M19 12h.010" stroke-width="3.500"/></svg><span>بیشتر</span></button>
 </nav>
 <script src="data.js"></script>
+<script src="fal.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>

@@ -19,7 +19,7 @@ var hours = function (min) { return fa(Math.floor(min / 60)) + (min % 60 ? ':' +
 
 function fresh() {
   return { city: ['تهران', 35.6892, 51.389, 'تهران'], method: 'tehran', school: 'shia',
-    plan: { enabled: false, startJdn: today(), blocks: [{ work: true, days: 6, hours: 8, shift: 'day' }, { work: false, days: 1, hours: 0, shift: 'day' }], offWeekdays: [], offOnHolidays: true, exceptions: {}, logs: {} } };
+    plan: { enabled: false, startJdn: today(), blocks: [{ work: true, days: 6, hours: 8, shift: 'day' }, { work: false, days: 1, hours: 0, shift: 'day' }], offWeekdays: [], offOnHolidays: true, exceptions: {}, logs: {} }, notes: {}, theme: 'auto' };
 }
 /* امروز به ساعت خود گوشی */
 function today() { var d = new Date(); return C.g2d(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
@@ -35,6 +35,9 @@ function save() {
 
 var state = load(), view = document.getElementById('view');
 var tab = 'calendar', selected = today(), shown = C.d2j(selected);
+var opened = {}, installEvent = null;
+var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+var RIGHT = icon('M9 5l7 7-7 7'), LEFT = icon('M15 5l-7 7 7 7');
 var holiday = function (jdn) { return C.occasions(jdn, DATA).some(function (o) { return o.off; }); };
 
 function dates(jdn) {
@@ -44,27 +47,109 @@ function dates(jdn) {
 
 function monthGrid(withWork) {
   var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), now = today();
-  var html = '<div class="row"><button data-go="-1" aria-label="ماه قبل">›</button><h1>' + MONTHS[shown.jm - 1] + ' ' + fa(shown.jy) + '</h1><button data-go="1" aria-label="ماه بعد">‹</button></div><div class="grid">';
-  ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(function (w) { html += '<span class="head">' + w + '</span>'; });
+  var html = '<div class="card month"><div class="row"><button class="icon" data-go="-1" aria-label="ماه قبل">' + RIGHT + '</button><h1>' + MONTHS[shown.jm - 1] + ' ' + fa(shown.jy) +
+    '</h1><button class="icon" data-go="1" aria-label="ماه بعد">' + LEFT + '</button></div><div class="grid">';
+  ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(function (w, i) { html += '<span class="head' + (i === 6 ? ' off' : '') + '">' + w + '</span>'; });
   for (var i = 0; i < C.weekday(start); i++) html += '<span></span>';
   for (var d = 0; d < len; d++) {
     var jdn = start + d, w = withWork ? C.workDay(state.plan, jdn, holiday) : null;
-    var cls = 'day' + (C.weekday(jdn) === 6 || holiday(jdn) ? ' off' : '') + (jdn === now ? ' today' : '') + (jdn === selected ? ' sel' : '') + (w && w.work ? ' work' : '');
-    var sub = withWork ? (w ? (w.work ? SHIFTS[w.shift].charAt(0) : (w.leave ? 'مرخصی' : '')) : '') : fa(C.d2g(jdn).gd);
-    html += '<button class="' + cls + '" data-day="' + jdn + '"><b>' + fa(d + 1) + '</b><small>' + (sub || '&nbsp;') + '</small></button>';
+    var cls = 'day' + (C.weekday(jdn) === 6 || holiday(jdn) ? ' off' : '') + (jdn === now ? ' today' : '') + (jdn === selected ? ' sel' : '') +
+      (w && w.work ? ' work' : '') + (w && w.leave ? ' leave' : '');
+    var sub = !withWork ? fa(C.d2g(jdn).gd) : !w ? '' : w.work ? SHORT[w.shift] : w.leave ? LEAVE[w.leave] || '' : '';
+    var dot = !withWork && notesOf(jdn).some(function (n) { return !n.done; }) ? '<i></i>' : '';
+    html += '<button class="' + cls + '" data-day="' + jdn + '">' + dot + '<b>' + fa(d + 1) + '</b><small>' + (sub || '&nbsp;') + '</small></button>';
   }
-  return '<div class="card">' + html + '</div></div>';
+  return html + '</div>' + (withWork ? '<div class="legend"><span style="--c:var(--work)">کاری</span><span style="--c:var(--leave)">مرخصی و ماموریت</span></div>' : '') + '</div>';
+}
+var SHORT = { morning: 'صبح', day: 'روز', evening: 'عصر', night: 'شب' }, LEAVE = { entitled: 'مرخصی', sick: 'استعلاجی', mission: 'ماموریت' };
+function notesOf(jdn) { return (state.notes && state.notes[jdn]) || []; }
+
+/* تاریخ و ساعتِ همین لحظه در شهرِ انتخاب‌شده */
+function cityNow() {
+  var p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: ZONES[state.city[0]] || 'Asia/Tehran', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+    .formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
+  return { jdn: C.g2d(p.year, p.month, p.day), h: p.hour + p.minute / 60 + p.second / 3600 };
+}
+function timesOf(jdn) { var c = state.city; return C.prayer(jdn, c[1], c[2], state.method, state.school, zoneHours(jdn, ZONES[c[0]] || 'Asia/Tehran')); }
+function nextPrayer() {
+  var now = cityNow();
+  var keys = state.school === 'shia' ? ['fajr', 'sunrise', 'dhuhr', 'maghrib'] : ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  var names = { fajr: 'اذان صبح', sunrise: 'طلوع آفتاب', dhuhr: 'اذان ظهر', asr: 'اذان عصر', maghrib: 'اذان مغرب', isha: 'اذان عشاء' };
+  for (var day = 0; day < 2; day++) {
+    var t = timesOf(now.jdn + day);
+    if (!t) return null;
+    for (var i = 0; i < keys.length; i++) {
+      var left = (t[keys[i]] + day * 24 - now.h) * 3600;
+      if (left > 0) return { key: keys[i], name: names[keys[i]], at: t[keys[i]], jdn: now.jdn + day, left: left };
+    }
+  }
+  return null;
+}
+function span(sec) {
+  var s = Math.ceil(sec), two = function (v) { return ('0' + v).slice(-2); };
+  return fa(Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60));
+}
+function skyName() {
+  var now = cityNow(), t = timesOf(now.jdn), h = now.h;
+  if (!t) return 'night';
+  if (h < t.fajr || h > t.maghrib + 0.5) return 'night';
+  if (h < t.sunrise + 0.75) return 'dawn';
+  if (h < t.sunset - 1) return 'day';
+  return 'dusk';
+}
+/* خورشید در روز، و شب ماه به شکلِ تقریبیِ همان روزِ قمری */
+function orb(sky, jdn) {
+  if (sky === 'day') return '<svg class="orb" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="#ffe9a0" opacity=".25"/><circle cx="30" cy="30" r="17" fill="#ffe389"/></svg>';
+  var age = (C.hijri(jdn).hd - 1) / 29.5, k = Math.cos(2 * Math.PI * age), wax = age < 0.5, r = 24;
+  var lit = 'M30 6 A' + r + ' ' + r + ' 0 0 ' + (wax ? 1 : 0) + ' 30 54 A' + (Math.abs(k) * r).toFixed(1) + ' ' + r + ' 0 0 ' + ((k > 0) === wax ? 0 : 1) + ' 30 6';
+  return '<svg class="orb" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="#fff" opacity=".13"/><path d="' + lit + '" fill="#f6edd0"/></svg>';
+}
+function hero() {
+  var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = C.occasions(now, DATA);
+  var w = state.plan.enabled ? C.workDay(state.plan, now, holiday) : null;
+  var chips = list.slice(0, 3).map(function (o) { return '<span' + (o.off ? ' class="off"' : '') + '>' + esc(o.title) + '</span>'; });
+  if (w) chips.push('<span>' + (w.work ? SHIFTS[w.shift] + ' · ' + fa(w.hours) + ' ساعت' : LEAVE[w.leave] || 'امروز استراحت') + '</span>');
+  var open = notesOf(now).filter(function (x) { return !x.done; }).length;
+  if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
+  return '<section class="hero sky-' + sky + '">' + orb(sky, now) + '<button class="icon share" data-share aria-label="فرستادن تاریخ امروز">' + icon('M12 15V4M8 7.500 12 3.500l4 4M5 12v7h14v-7') + '</button>' +
+    '<div class="sub">امروز ' + WEEK[C.weekday(now)] + '</div><div class="num">' + fa(j.jd) + '</div><div class="month">' + MONTHS[j.jm - 1] + ' ' + fa(j.jy) + '</div>' +
+    '<div class="sub">' + dates(now).h + ' · ' + dates(now).g + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
+    (n ? '<div class="next"><span>تا <em id="next-name" style="font-style:normal">' + n.name + '</em> · ' + esc(state.city[0]) + '</span><b id="left">' + span(n.left) + '</b></div>' : '') + '</section>';
+}
+function dayCard() {
+  var d = dates(selected), list = C.occasions(selected, DATA), notes = notesOf(selected);
+  var upcoming = Object.keys(state.notes).map(Number).filter(function (k) { return k >= today() && k !== selected; }).sort(function (a, b) { return a - b; })
+    .reduce(function (all, k) { return all.concat(notesOf(k).filter(function (n) { return !n.done; }).map(function (n) { return [k, n]; })); }, []).slice(0, 4);
+  return '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div><div class="soft">' + d.g + ' · ' + d.h + '</div>' +
+    list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
+    notes.map(function (n, i) {
+      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
+    }).join('') +
+    '<form class="add"><input id="note" maxlength="200" placeholder="یادداشت یا کارِ این روز" aria-label="یادداشت تازه"><button type="submit">افزودن</button></form>' +
+    (upcoming.length ? '<p class="soft gap">پیشِ رو</p>' + upcoming.map(function (x) {
+      var j = C.d2j(x[0]);
+      return '<button class="link" data-jump="' + x[0] + '">' + fa(j.jd) + ' ' + MONTHS[j.jm - 1] + ' · ' + esc(x[1].t) + '</button>';
+    }).join('') : '') + '</div>';
+}
+function folded(id, title, body, open) {
+  if (opened[id] === undefined) opened[id] = !!open;
+  return '<details class="card" data-fold="' + id + '"' + (opened[id] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
+}
+function monthOccasions() {
+  var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), rows = '';
+  for (var d = 0; d < len; d++) C.occasions(start + d, DATA).forEach(function (o) {
+    rows += '<div class="occ' + (o.off ? ' red' : '') + '"><em>' + fa(d + 1) + '</em><span>' + esc(o.title) + '</span></div>';
+  });
+  return folded('occ', 'مناسبت‌های ' + MONTHS[shown.jm - 1], rows || '<p class="soft">مناسبتی ثبت نشده است.</p>');
 }
 
 var screens = {};
 screens.calendar = function () {
-  var d = dates(selected), list = C.occasions(selected, DATA);
-  return monthGrid(false) +
-    '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2><button data-today>امروز</button></div><div class="soft">' + d.g + ' · ' + d.h + '</div>' +
-    (list.length ? list.map(function (o) { return '<div' + (o.off ? ' class="red"' : '') + '>• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') : '<div class="soft">مناسبتی ثبت نشده است.</div>') +
-    '</div><div class="card"><h2>تبدیل تاریخ</h2><label>تقویمِ تاریخی که دارید</label><select id="from"><option value="s">شمسی</option><option value="g">میلادی</option><option value="h">قمری</option></select>' +
-    '<div class="mini"><input id="cd" inputmode="numeric" placeholder="روز" aria-label="روز"><input id="cm" inputmode="numeric" placeholder="ماه" aria-label="ماه"><input id="cy" inputmode="numeric" placeholder="سال" aria-label="سال"></div>' +
-    '<label></label><button class="main" id="convert">تبدیل</button><div id="result"></div></div>';
+  return hero() + monthGrid(false) + dayCard() + monthOccasions() +
+    folded('conv', 'تبدیل تاریخ', '<label>تقویمِ تاریخی که دارید<select id="from"><option value="s">شمسی</option><option value="g">میلادی</option><option value="h">قمری</option></select></label>' +
+      '<div class="mini"><input id="cd" inputmode="numeric" placeholder="روز" aria-label="روز"><input id="cm" inputmode="numeric" placeholder="ماه" aria-label="ماه"><input id="cy" inputmode="numeric" placeholder="سال" aria-label="سال"></div>' +
+      '<button class="main gap" id="convert">تبدیل</button><div id="result"></div>');
 };
 
 function zoneHours(jdn, name) {
@@ -75,38 +160,50 @@ function zoneHours(jdn, name) {
 }
 function cityPicker() {
   return '<div class="card"><h2>' + esc(state.city[0]) + ' <span class="soft">' + esc(state.city[3]) + '</span></h2>' +
-    '<input id="search" placeholder="جست‌وجوی شهر یا استان" aria-label="جست‌وجوی شهر"><div id="found"></div><label></label><button id="gps">نزدیک‌ترین شهر به من</button></div>';
+    '<input id="search" placeholder="جست‌وجوی شهر یا استان" aria-label="جست‌وجوی شهر"><div id="found"></div><button class="pill gap" id="gps">نزدیک‌ترین شهر به من</button></div>';
 }
 screens.prayer = function () {
-  var c = state.city, t = C.prayer(selected, c[1], c[2], state.method, state.school, zoneHours(selected, ZONES[c[0]] || 'Asia/Tehran'));
+  var t = timesOf(selected), n = nextPrayer();
   var sunni = state.school !== 'shia';
-  var rows = !t ? [] : [['امساک', t.imsak], ['اذان صبح', t.fajr], ['طلوع آفتاب', t.sunrise], ['اذان ظهر', t.dhuhr]]
-    .concat(sunni ? [['اذان عصر', t.asr]] : [], [['غروب آفتاب', t.sunset], ['اذان مغرب', t.maghrib]], sunni ? [['اذان عشاء', t.isha]] : [], [['نیمه‌شب شرعی', t.midnight]]);
+  var rows = !t ? [] : [['imsak', 'امساک'], ['fajr', 'اذان صبح'], ['sunrise', 'طلوع آفتاب'], ['dhuhr', 'اذان ظهر']]
+    .concat(sunni ? [['asr', 'اذان عصر']] : [], [['sunset', 'غروب آفتاب'], ['maghrib', 'اذان مغرب']], sunni ? [['isha', 'اذان عشاء']] : [], [['midnight', 'نیمه‌شب شرعی']]);
   var opt = function (v, name, now) { return '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + name + '</option>'; };
-  return cityPicker() + '<div class="card times"><div class="row"><button data-shift="-1" aria-label="روز قبل">›</button><h2>' + WEEK[C.weekday(selected)] + ' ' + dates(selected).s + '</h2><button data-shift="1" aria-label="روز بعد">‹</button></div>' +
-    rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + clock(r[1]) + '</b></div>'; }).join('') + '</div>' +
-    '<div class="card"><label>مذهب</label><select id="school">' + opt('shia', 'شیعه', state.school) + opt('shafii', 'اهل سنت · شافعی', state.school) + opt('hanafi', 'اهل سنت · حنفی', state.school) + '</select>' +
-    '<label>روش محاسبه</label><select id="method">' + opt('tehran', 'مؤسسه ژئوفیزیک دانشگاه تهران', state.method) + opt('leva', 'دفتر آیت‌الله خامنه‌ای (قم)', state.method) + '</select>' +
-    '<p class="soft">نسخهٔ وب اذان پخش نمی‌کند.</p></div>';
+  return cityPicker() + '<div class="card times"><div class="row"><button class="icon" data-shift="-1" aria-label="روز قبل">' + RIGHT + '</button><h2>' + WEEK[C.weekday(selected)] + ' ' + dates(selected).s + '</h2><button class="icon" data-shift="1" aria-label="روز بعد">' + LEFT + '</button></div>' +
+    (n ? '<p class="soft center">تا <em id="next-name" style="font-style:normal">' + n.name + '</em>: <b id="left">' + span(n.left) + '</b></p>' : '') +
+    rows.map(function (r) { return '<div class="t' + (n && n.jdn === selected && n.key === r[0] ? ' nxt' : '') + '"><span>' + r[1] + '</span><b>' + clock(t[r[0]]) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="card"><label>مذهب<select id="school">' + opt('shia', 'شیعه', state.school) + opt('shafii', 'اهل سنت · شافعی', state.school) + opt('hanafi', 'اهل سنت · حنفی', state.school) + '</select></label>' +
+    '<label>روش محاسبه<select id="method">' + opt('tehran', 'مؤسسه ژئوفیزیک دانشگاه تهران', state.method) + opt('leva', 'دفتر آیت‌الله خامنه‌ای (قم)', state.method) + '</select></label>' +
+    '<p class="soft gap">نسخهٔ وب اذان پخش نمی‌کند.</p></div>';
 };
 
 var heading = null, listening = false;
 /* انحراف مغناطیسی ایران، تقریبی (درجه به شرق) */
 function declination() { var c = state.city; return c[3] === 'خارج از ایران' ? 0 : 4.8 + 0.25 * (c[1] - 35.7); }
 screens.qibla = function () {
-  var c = state.city;
-  return cityPicker() + '<div class="card" style="text-align:center"><h2>قبله: ' + fa(Math.round(C.qibla(c[1], c[2]))) + ' درجه از شمال</h2>' +
-    '<div id="compass"><div id="needle">▲</div></div><p id="hint" class="soft">برای قبله‌نما دکمه را بزنید و گوشی را افقی نگه دارید.</p>' +
-    '<button class="main" id="start">روشن کردن قبله‌نما</button><p class="soft">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
+  var c = state.city, q = C.qibla(c[1], c[2]), marks = '';
+  for (var a = 0; a < 360; a += 15) if (a % 90) marks += '<line class="tick" x1="130" y1="12" x2="130" y2="' + (a % 45 ? 19 : 24) + '" transform="rotate(' + a + ' 130 130)"/>';
+  [['ش', 0], ['خ', 90], ['ج', 180], ['غ', 270]].forEach(function (x) {
+    marks += '<text class="' + (x[1] ? '' : 'north') + '" x="130" y="24" transform="rotate(' + x[1] + ' 130 130)">' + x[0] + '</text>';
+  });
+  return cityPicker() + '<div class="card center"><h2>قبله: ' + fa(Math.round(q)) + ' درجه از شمال</h2>' +
+    '<svg id="compass" viewBox="0 0 260 260" role="img" aria-label="قبله‌نما"><circle class="ring" cx="130" cy="130" r="122"/><path d="M130 0l9 15h-18z" fill="var(--goldt)"/>' +
+    '<g id="dial">' + marks + '<g transform="rotate(' + q.toFixed(1) + ' 130 130)"><line class="ray" x1="130" y1="130" x2="130" y2="66"/>' +
+    '<g transform="translate(112 34)"><rect width="36" height="32" rx="4" fill="#14121a" stroke="#e8c66a"/><rect y="8" width="36" height="5" fill="#e8c66a"/><rect x="22" y="17" width="8" height="15" fill="#e8c66a"/></g></g></g>' +
+    '<circle cx="130" cy="130" r="7" fill="var(--goldt)"/></svg>' +
+    '<p id="hint" class="soft">بالای صفحه شمال است. برای چرخیدنِ خودکار، قبله‌نما را روشن کنید و گوشی را افقی نگه دارید.</p>' +
+    '<button class="main gap" id="start">روشن کردن قبله‌نما</button><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
 };
+var aligned = false;
 function turnNeedle() {
-  var needle = document.getElementById('needle');
-  if (!needle || heading === null) return;
+  var dial = document.getElementById('dial');
+  if (!dial || heading === null) return;
   var turn = C.fmod(C.qibla(state.city[1], state.city[2]) - heading + 180, 360) - 180;
-  needle.style.transform = 'rotate(' + turn + 'deg)';
-  var ok = Math.abs(turn) < 4;
-  document.getElementById('compass').className = ok ? 'ok' : '';
-  document.getElementById('hint').textContent = ok ? 'روبه‌قبله هستید.' : 'بچرخید تا فلش رو به بالا شود.';
+  dial.setAttribute('transform', 'rotate(' + (-heading).toFixed(1) + ' 130 130)');
+  var ok = Math.abs(turn) < (aligned ? 6 : 3);
+  if (ok && !aligned && navigator.vibrate) navigator.vibrate(60);
+  aligned = ok;
+  document.getElementById('compass').setAttribute('class', ok ? 'ok' : '');
+  document.getElementById('hint').textContent = ok ? 'روبه‌قبله هستید ✓' : 'به سمت ' + (turn > 0 ? 'راست' : 'چپ') + ' بچرخید (' + fa(Math.round(Math.abs(turn))) + ' درجه)';
 }
 function onOrientation(e) {
   var h = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
@@ -143,28 +240,71 @@ screens.work = function () {
   if (p.enabled) {
     var choice = !own ? '' : own.work ? 'work' : own.leave || 'rest';
     var opt = function (v, t) { return '<option value="' + v + '"' + (v === choice ? ' selected' : '') + '>' + t + '</option>'; };
-    html += monthGrid(true) + '<div class="card"><h2>' + dates(selected).s + '</h2><div class="soft">' + (w && w.work ? SHIFTS[w.shift] + '، ' + fa(w.hours) + ' ساعت' : 'استراحت') + '</div>' +
+    html += monthGrid(true) + '<div class="card"><div class="row"><h2>' + dates(selected).s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' +
+      '<div class="soft">' + (w && w.work ? SHIFTS[w.shift] + '، ' + fa(w.hours) + ' ساعت' : LEAVE[w && w.leave] || 'استراحت') + '</div>' +
       '<label>وضعیت این روز<select id="own">' + opt('', 'طبق برنامه') + opt('work', 'کاری') + opt('rest', 'استراحت') + opt('entitled', 'مرخصی استحقاقی') + opt('sick', 'مرخصی استعلاجی') + opt('mission', 'ماموریت') + '</select></label>' +
       '<label>ساعت کار واقعی (خالی: طبق برنامه)<input id="log" inputmode="decimal" value="' + (p.logs[selected] != null ? fa(p.logs[selected] / 60) : '') + '"></label></div>' +
-      '<div class="card times"><h2>گزارش ' + MONTHS[shown.jm - 1] + '</h2>' +
-      [['روز کاری', fa(m.workDays)], ['ساعت برنامه', hours(m.planned)], ['کارکرد تا امروز', hours(m.done)], ['اضافه‌کاری', hours(m.over)], ['مرخصی (روز)', fa(m.leave)], ['ماموریت (روز)', fa(m.mission)]]
-        .map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>';
+      '<div class="card"><h2>گزارش ' + MONTHS[shown.jm - 1] + '</h2><div class="tiles">' +
+      [['روز کاری', fa(m.workDays)], ['ساعت برنامه', hours(m.planned).replace(' ساعت', '')], ['کارکرد تا امروز', hours(m.done).replace(' ساعت', '')], ['اضافه‌کاری', hours(m.over).replace(' ساعت', '')], ['روز مرخصی', fa(m.leave)], ['روز ماموریت', fa(m.mission)]]
+        .map(function (r) { return '<div><b>' + r[1] + '</b><span>' + r[0] + '</span></div>'; }).join('') + '</div></div>';
   }
   var a = p.blocks[0], b = p.blocks[1], s = C.d2j(p.startJdn);
-  return html + '<div class="card"><h2>برنامهٔ کاری</h2>' + num('on', 'چند روز کار', a.days) + num('rest', 'چند روز استراحت', b.days) + num('len', 'ساعت کار در روز', a.hours) +
+  return html + folded('plan', 'برنامهٔ کاری', (p.enabled ? '' : '<p class="soft">الگوی شیفت خود را یک بار ثبت کنید تا تقویم کاری و گزارش ماه ساخته شود.</p>') +
+    num('on', 'چند روز کار', a.days) + num('rest', 'چند روز استراحت', b.days) + num('len', 'ساعت کار در روز', a.hours) +
     '<label>نوع شیفت<select id="shift">' + Object.keys(SHIFTS).map(function (k) { return '<option value="' + k + '"' + (k === a.shift ? ' selected' : '') + '>' + SHIFTS[k] + '</option>'; }).join('') + '</select></label>' +
     '<label>اولین روزِ یک دورهٔ کاری (سال/ماه/روز)<input id="from-date" value="' + fa(s.jy + '/' + s.jm + '/' + s.jd) + '"></label>' +
     '<label class="check"><input type="checkbox" id="friday"' + (p.offWeekdays.indexOf(6) >= 0 ? ' checked' : '') + '>جمعه‌ها تعطیل</label>' +
-    '<label class="check"><input type="checkbox" id="holidays"' + (p.offOnHolidays ? ' checked' : '') + '>تعطیلات رسمی تعطیل</label><label></label><button class="main" id="apply">ثبت برنامه</button></div>';
+    '<label class="check"><input type="checkbox" id="holidays"' + (p.offOnHolidays ? ' checked' : '') + '>تعطیلات رسمی تعطیل</label><button class="main gap" id="apply">ثبت برنامه</button>', !p.enabled);
 };
 
 screens.more = function () {
-  return '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
-    '<div class="card"><h2>نصب روی آیفون</h2><p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p></div>' +
-    '<p class="soft">آوای سپهر · نسخهٔ وب ۱</p>';
+  var theme = function (v, t) { return '<option value="' + v + '"' + (v === state.theme ? ' selected' : '') + '>' + t + '</option>'; };
+  var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+  return '<div class="card"><h2>فال حافظ</h2><p class="soft">نیت کنید و یک غزل بگیرید.</p><button class="main gap" id="fal">گرفتن فال</button></div>' +
+    '<div class="card"><h2>ظاهر</h2><label>پوسته<select id="theme">' + theme('auto', 'خودکار (مثل گوشی)') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select></label></div>' +
+    '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label>بازیابی از فایل<input type="file" id="import" accept=".json,application/json"></label></div>' +
+    (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
+      ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۲</p>';
 };
 
+function applyTheme() {
+  var light = state.theme === 'light' || (state.theme !== 'dark' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+  document.querySelector('meta[name=theme-color]').content = light ? '#f6f1e6' : '#0d1230';
+}
+function toast(html, keep) {
+  var t = document.getElementById('toast');
+  t.innerHTML = html; t.hidden = false;
+  clearTimeout(toast.timer);
+  if (!keep) toast.timer = setTimeout(function () { t.hidden = true; }, 2500);
+}
+function shareToday() {
+  var now = today(), d = dates(now);
+  var text = 'امروز ' + WEEK[C.weekday(now)] + ' ' + d.s + '\n' + d.g + '\n' + d.h +
+    C.occasions(now, DATA).map(function (o) { return '\n• ' + o.title; }).join('');
+  if (navigator.share) navigator.share({ text: text }).catch(function () {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('تاریخ امروز کپی شد.'); });
+}
+var lastFal = -1;
+function showFal(result) {
+  var box = document.getElementById('overlay'), body;
+  if (!result) body = '<h2>فال حافظ</h2><p class="gap">چشم‌ها را ببندید، نیت کنید و سپس دکمه را بزنید.</p><div class="two"><button class="main" data-fal="draw">نیت کردم</button><button data-fal="close">بستن</button></div>';
+  else {
+    var i = Math.floor(Math.random() * FALS.length);
+    if (i === lastFal) i = (i + 1) % FALS.length;
+    lastFal = i;
+    var f = FALS[i];
+    body = '<div class="verse">' + f.v.map(function (c) { return '<div><p>' + esc(c[0]) + '</p><p>' + esc(c[1]) + '</p></div>'; }).join('') + '</div><p class="mean">' + esc(f.t) + '</p>' +
+      '<div class="two"><button class="main" data-fal="draw">فال دوباره</button><button data-fal="close">بستن</button></div>';
+  }
+  box.innerHTML = '<div class="fal" role="dialog" aria-modal="true" aria-label="فال حافظ"><div class="veil">' + body + '</div></div>';
+  box.hidden = false;
+}
+
 function render() {
+  applyTheme();
   view.innerHTML = screens[tab]();
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
@@ -203,6 +343,15 @@ function exportFile() {
   link.click();
   setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
 }
+function cleanNotes(all) {
+  var out = {};
+  Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
+    if (!/^\d+$/.test(k) || !Array.isArray(all[k])) return;
+    var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { return { t: n.t.slice(0, 200), done: n.done === true }; });
+    if (list.length) out[k] = list;
+  });
+  return out;
+}
 /* فقط فیلدهای شناخته‌شده با نوع درست پذیرفته می‌شوند. */
 function restore(text) {
   var o = JSON.parse(text), d = o && o.app === KEY && o.data, p = d && d.plan;
@@ -210,18 +359,50 @@ function restore(text) {
   if (!p || !Array.isArray(d.city) || typeof d.city[0] !== 'string' || !num(d.city[1]) || !num(d.city[2]) || !Array.isArray(p.blocks) || p.blocks.length !== 2 ||
       !p.blocks.every(function (b) { return num(b.days) && b.days >= 0 && num(b.hours) && SHIFTS[b.shift]; }) || !num(p.startJdn) || !Array.isArray(p.offWeekdays) || !p.exceptions || !p.logs) throw new Error('bad');
   state = Object.assign(fresh(), d);
+  state.notes = cleanNotes(d.notes);
+  if (['auto', 'light', 'dark'].indexOf(state.theme) < 0) state.theme = 'auto';
   save(); render();
 }
 
+function turnMonth(by) {
+  var t = shown.jy * 12 + shown.jm - 1 + by;
+  shown = { jy: Math.floor(t / 12), jm: C.fmod(t, 12) + 1, jd: 1 }; selected = C.j2d(shown.jy, shown.jm, 1); render();
+}
+var touch = null;
+document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchend', function (e) {
+  if (!touch) return;
+  var dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
+  touch = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) turnMonth(dx > 0 ? 1 : -1);
+});
+document.addEventListener('submit', function (e) {
+  e.preventDefault();
+  var text = document.getElementById('note').value.trim();
+  if (!text) return;
+  (state.notes[selected] = notesOf(selected)).push({ t: text, done: false });
+  save(); render();
+});
+document.addEventListener('toggle', function (e) { if (e.target.dataset && e.target.dataset.fold) opened[e.target.dataset.fold] = e.target.open; }, true);
 document.addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'prayer') selected = today(); render(); window.scrollTo(0, 0); }
-  else if (b.dataset.day) { selected = +b.dataset.day; render(); }
-  else if (b.dataset.go) {
-    var t = shown.jy * 12 + shown.jm - 1 + +b.dataset.go;
-    shown = { jy: Math.floor(t / 12), jm: C.fmod(t, 12) + 1, jd: 1 }; selected = C.j2d(shown.jy, shown.jm, 1); render();
+  if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'prayer') selected = today(); shown = C.d2j(selected); render(); window.scrollTo(0, 0); }
+  else if (b.dataset.fal) { if (b.dataset.fal === 'draw') showFal(true); else document.getElementById('overlay').hidden = true; }
+  else if (b.id === 'fal') showFal(false);
+  else if (b.hasAttribute('data-share')) shareToday();
+  else if (b.dataset.jump) { selected = +b.dataset.jump; shown = C.d2j(selected); render(); }
+  else if (b.dataset.del) {
+    var list = notesOf(selected);
+    if (!confirm('این یادداشت پاک شود؟')) return;
+    list.splice(+b.dataset.del, 1);
+    if (!list.length) delete state.notes[selected];
+    save(); render();
   }
+  else if (b.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; render(); }
+  else if (b.id === 'reload') location.reload();
+  else if (b.dataset.day) { selected = +b.dataset.day; render(); }
+  else if (b.dataset.go) turnMonth(+b.dataset.go);
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
   else if (b.hasAttribute('data-today')) { selected = today(); shown = C.d2j(selected); render(); }
   else if (b.dataset.city) chooseCity(DATA.cities[+b.dataset.city]);
@@ -247,7 +428,8 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) {
   var id = e.target.id, p = state.plan;
-  if (id === 'school' || id === 'method') { state[id] = e.target.value; save(); render(); }
+  if (id === 'school' || id === 'method' || id === 'theme') { state[id] = e.target.value; save(); render(); }
+  else if (e.target.dataset.done) { notesOf(selected)[+e.target.dataset.done].done = e.target.checked; save(); render(); }
   else if (id === 'own') {
     var v = e.target.value;
     if (!v) delete p.exceptions[selected]; else p.exceptions[selected] = v === 'work' ? { work: true } : { work: false, leave: v === 'rest' ? null : v };
@@ -266,7 +448,27 @@ document.addEventListener('change', function (e) {
   }
 });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  var had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); });
+}
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; if (tab === 'more') render(); });
+if (window.matchMedia && matchMedia('(prefers-color-scheme: light)').addEventListener) matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+/* شمارش معکوس؛ صفحه فقط وقتی وقتِ شرعی رد شود یا روز عوض شود از نو ساخته می‌شود. */
+var seen = null;
+setInterval(function () {
+  var el = document.getElementById('left');
+  if (!el || document.hidden) return;
+  var n = nextPrayer();
+  if (!n) return;
+  var mark = n.key + n.jdn + ':' + today();
+  var typing = document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName);
+  if (seen && seen !== mark && !typing) { seen = mark; render(); return; }
+  seen = mark;
+  el.textContent = span(n.left);
+  document.getElementById('next-name').textContent = n.name;
+}, 1000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 render();
 })();
