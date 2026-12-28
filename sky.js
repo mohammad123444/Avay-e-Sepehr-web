@@ -196,7 +196,7 @@ function draw() {
       }
     }
   }
-  var el = box.querySelector('p'); if (el.textContent !== say + S.note) el.textContent = say + S.note;
+  var el = box.querySelector('p'); if (el.textContent !== say + S.note + S.cam) el.textContent = say + S.note + S.cam;
 }
 function options() {
   var done = caught();
@@ -218,6 +218,23 @@ function onTurn(e) {
   S.sensor = [a, e.beta, e.gamma];
 }
 var EVENTS = ['deviceorientationabsolute', 'deviceorientation'];
+/* خطای دوربین جدا نگه داشته می‌شود تا پیام قطب‌نما آن را پاک نکند */
+function camera() {
+  var mine = box, retry = box.querySelector('[data-s=cam]');
+  var fail = function (why) { if (box !== mine) return; S.cam = ' — دوربین باز نشد: ' + why; retry.hidden = false; };
+  S.cam = ''; retry.hidden = true;
+  if (!window.isSecureContext) return fail('نشانی سایت باید با https باز شود.');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return fail('این مرورگر دسترسی به دوربین ندارد. سایت را در Chrome یا Safari باز کنید.');
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (s) {
+    if (box !== mine) return s.getTracks().forEach(function (t) { t.stop(); });
+    stream = s; video.srcObject = s;
+    var p = video.play(); if (p) p.catch(function () { fail('تصویر پخش نشد.'); });
+  }).catch(function (e) {
+    fail(({ NotAllowedError: 'اجازهٔ دوربین داده نشده است. در تنظیمات سایت، دوربین را «مجاز» کنید.',
+      NotFoundError: 'دوربینی پیدا نشد.', NotReadableError: 'دوربین در برنامهٔ دیگری باز است؛ آن را ببندید.' }[e.name] || 'خطای ناشناخته') + ' (' + e.name + ')');
+  });
+}
 function close() {
   cancelAnimationFrame(frame);
   EVENTS.forEach(function (n) { window.removeEventListener(n, onTurn); });
@@ -226,23 +243,18 @@ function close() {
 }
 function open(btn) {
   if (box) return;
-  S = { lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: 0, ios: null, note: '', name: '' };
+  S = { lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: 0, ios: null, note: '', cam: '', name: '' };
   box = document.createElement('div'); box.id = 'skyhunt';
   box.innerHTML = '<video autoplay playsinline muted></video><canvas></canvas><div class="top"><select aria-label="هدف"></select><button data-s="close">بستن</button></div>' +
-    '<div class="bottom"><p></p><button data-s="align">هدف را وسط دایره آورده‌ام (تنظیم قطب‌نما)</button></div>';
+    '<div class="bottom"><p></p><button data-s="cam" hidden>تلاش دوباره برای دوربین</button><button data-s="align">هدف را وسط دایره آورده‌ام (تنظیم قطب‌نما)</button></div>';
   document.body.appendChild(box);
   video = box.querySelector('video'); canvas = box.querySelector('canvas'); ctx = canvas.getContext('2d');
   var listen = function () { EVENTS.forEach(function (n) { window.addEventListener(n, onTurn); }); };
   if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission)
     DeviceOrientationEvent.requestPermission().then(function (r) { if (r === 'granted') listen(); }).catch(function () {});
   else listen();
-  var mine = box, dark = function () { S.note = ' — دوربین باز نشد؛ نقشه بدون دوربین کار می‌کند.'; };
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (s) {
-      if (box !== mine) return s.getTracks().forEach(function (t) { t.stop(); });
-      stream = s; video.srcObject = s;
-    }).catch(dark);
-  else dark();
+  var retry = box.querySelector('[data-s=cam]');
+  retry.onclick = camera; camera();
   box.querySelector('select').onchange = function () { S.name = this.value; S.since = 0; };
   box.querySelector('[data-s=close]').onclick = close;
   box.querySelector('[data-s=align]').onclick = function () {
