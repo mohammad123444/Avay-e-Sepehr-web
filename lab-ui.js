@@ -565,7 +565,11 @@ document.addEventListener('change', function (e) {
   if (t.classList.contains('lab-file')) {
     var file = t.files[0];
     t.value = '';
-    if (file) askPerson(file);
+    if (file) {
+      // تا سن و جنسیت پرسیده می‌شود، موتور خواندنِ عکس آماده می‌شود
+      if (t.dataset.kind !== 'pdf') LabReader.warm();
+      askPerson(file);
+    }
   } else if (t.classList.contains('lab-num')) {
     var row = S.edits[+t.dataset.i];
     row[t.dataset.field] = t.value;

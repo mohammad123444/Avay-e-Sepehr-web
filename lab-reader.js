@@ -2,7 +2,7 @@
    موتور Tesseract بار اول از jsDelivr دانلود و روی گوشی نگه داشته می‌شود؛ خودِ برگه هیچ‌جا فرستاده نمی‌شود. */
 var LabReader = (function () {
 'use strict';
-var SIDE = 2400, MAX_PAGES = 10, SMALL_AFTER = 3, SMALL_SIDE = 1600, MAX_AGAIN = 12;
+var SIDE = 2400, MAX_PAGES = 10, SMALL_AFTER = 3, SMALL_SIDE = 1600, MAX_AGAIN = 12, TEXT_PAGE = 40;
 var TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 var L = LabCore, loading = null;
 
@@ -22,11 +22,50 @@ function library() {
   });
   return loading;
 }
-function engine() {
-  return library().then(function () { return window.Tesseract.createWorker('eng'); })
-    .then(function (w) { return w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: '300' }).then(function () { return w; }); })
-    .catch(function () { throw fail('engine'); });
+function oneWorker() {
+  return window.Tesseract.createWorker('eng')
+    .then(function (w) { return w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: '300' }).then(function () { return w; }); });
 }
+/* چند خواننده کنار هم کار می‌کنند تا خواندن‌ها پشت سر هم نماند؛ گوشیِ ضعیف‌تر خوانندهٔ کمتری می‌گیرد */
+function howMany() {
+  var cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 0;
+  if (cores < 4 || (memory && memory < 4)) return 1;
+  return cores >= 8 && memory >= 8 ? 3 : 2;
+}
+var ready = null, resting = null;
+function engine() {
+  clearTimeout(resting);
+  if (!ready) ready = library().then(oneWorker).then(function (first) {
+    // خوانندهٔ اول کافی است؛ اگر بقیه ساخته نشدند با همان ادامه می‌دهیم
+    var more = [];
+    for (var i = 1; i < howMany(); i++) more.push(oneWorker().catch(function () { return null; }));
+    return Promise.all(more).then(function (rest) { return pool([first].concat(rest.filter(Boolean))); });
+  }).catch(function () { ready = null; throw fail('engine'); });
+  return ready;
+}
+function pool(workers) {
+  var free = workers.slice(), waiting = [];
+  function next() {
+    while (free.length && waiting.length) (function (worker, job) {
+      // تصویر همین‌جا ساخته می‌شود تا همهٔ نسخه‌ها یک‌جا حافظه نگیرند
+      Promise.resolve().then(function () { return recognize(worker, job.picture()); })
+        .then(job.ok, job.no).then(function () { free.push(worker); next(); });
+    })(free.shift(), waiting.shift());
+  }
+  return {
+    read: function (picture) { return new Promise(function (ok, no) { waiting.push({ picture: picture, ok: ok, no: no }); next(); }); },
+    close: function () { workers.forEach(function (w) { w.terminate(); }); }
+  };
+}
+function close() {
+  clearTimeout(resting);
+  var old = ready; ready = null;
+  if (old) old.then(function (p) { p.close(); }, function () {});
+}
+/* موتور چند دقیقه آماده می‌ماند تا برگهٔ بعدی زودتر خوانده شود */
+var reading = 0;
+function rest() { clearTimeout(resting); if (!reading) resting = setTimeout(close, 180000); }
+function warm() { engine().then(rest, function () {}); }
 
 /* عکس کمی کج است: پیش از ساختن سطرها با شیبِ معمولِ خط‌ها راست می‌شود */
 function words(data) {
@@ -91,38 +130,42 @@ function enlarged(page, line) {
   pen(out).drawImage(page, left, top, width, height, 40, 40, width * k, height * k);
   return out;
 }
-async function again(worker, page, rows, readings) {
+async function again(reader, page, rows, readings, tick) {
   var values = {};
   rows.forEach(function (f) { if (f.row.value !== null) values[f.row.test.id] = f.row.value; });
-  var doubts = L.cbc(values), left = MAX_AGAIN, out = [];
-  for (var i = 0; i < rows.length; i++) {
-    var old = rows[i], row = old.row;
-    var poor = (row.value === null && row.positive === null && row.text === '') || row.disputed || L.looksMisread(row.value, row.low, row.high) || row.test.id in doubts;
-    if (!poor || left === 0) { out.push(old); continue; }
-    left--;
-    var strip = enlarged(page, old.line), views = [strip, contrasted(strip), filtered(strip, L.blackWhite)], closer = [];
-    for (var v = 0; v < views.length; v++) L.foundIn(await recognize(worker, views[v])).forEach(function (f) { if (f.row.test.id === row.test.id) closer.push(f.row); });
-    if (!closer.length) { out.push(old); continue; }
+  var doubts = L.cbc(values);
+  var poor = rows.filter(function (f) {
+    var row = f.row;
+    return (row.value === null && row.positive === null && row.text === '') || row.disputed || L.looksMisread(row.value, row.low, row.high) || row.test.id in doubts;
+  }).slice(0, MAX_AGAIN);
+  var done = 0;
+  var redone = await Promise.all(poor.map(async function (old) {
+    var row = old.row, strip = enlarged(page, old.line);
+    var views = [function () { return strip; }, function () { return contrasted(strip); }, function () { return filtered(strip, L.blackWhite); }];
+    var seen = await Promise.all(views.map(function (v) { return reader.read(v); }));
+    tick('بررسی سطرهای مشکوک ' + (++done) + ' از ' + poor.length);
+    var closer = [];
+    seen.forEach(function (words) { L.foundIn(words).forEach(function (f) { if (f.row.test.id === row.test.id) closer.push(f.row); }); });
+    if (!closer.length) return old;
     var earlier = readings.filter(function (f) { return f.row.test.id === row.test.id && Math.abs(f.line.top - old.line.top) < old.line.bottom - old.line.top; }).map(function (f) { return f.row; });
-    out.push(Object.assign({}, old, { row: L.settledCloseUp(L.merge(earlier.concat(closer)), closer) }));
-  }
-  return out;
+    return Object.assign({}, old, { row: L.settledCloseUp(L.merge(earlier.concat(closer)), closer) });
+  }));
+  return rows.map(function (f) { var i = poor.indexOf(f); return i < 0 ? f : redone[i]; });
 }
-async function readPicture(worker, picture, tick) {
+async function readPicture(reader, picture, tick) {
   var has = inks(picture);
   var views = [function () { return picture; }, function () { return contrasted(picture); }, function () { return filtered(picture, L.blackWhite); }, function () { return filtered(picture, L.bold); }];
   if (has[0]) views.push(function () { return contrasted(picture, 0); });
   if (has[1]) views.push(function () { return contrasted(picture, 2); });
-  var first = [], readings = [];
-  for (var i = 0; i < views.length; i++) {
-    tick('خواندن ' + (i + 1) + ' از ' + views.length);
-    var w = await recognize(worker, views[i]());
-    if (i === 0) first = w;
-    readings = readings.concat(L.foundIn(w));
-  }
+  var done = 0;
+  tick('خواندن برگه');
+  var seen = await Promise.all(views.map(function (v) {
+    return reader.read(v).then(function (w) { tick('خواندن ' + (++done) + ' از ' + views.length); return w; });
+  }));
+  var readings = [];
+  seen.forEach(function (w) { readings = readings.concat(L.foundIn(w)); });
   var m = L.mergeReadings(readings);
-  tick('بررسی سطرهای مشکوک');
-  return { found: await again(worker, picture, m.merged, m.named), first: first };
+  return { found: await again(reader, picture, m.merged, m.named, tick), first: seen[0] };
 }
 
 /* ---------- PDF ---------- */
@@ -189,8 +232,9 @@ function shrink(page) {
 /* [{picture, found, header, unread}] */
 async function read(file, progress) {
   var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
-  var worker = null, doc = null, lib = null, seen = new Set(), pages = [];
-  var need = async function () { if (!worker) { progress('آماده‌کردن موتور خواندن (بار اول کمی طول می‌کشد)'); worker = await engine(); } return worker; };
+  var reader = null, doc = null, lib = null, seen = new Set(), pages = [], good = false;
+  reading++; clearTimeout(resting);
+  var need = async function () { if (!reader) { progress('آماده‌کردن موتور خواندن (بار اول کمی طول می‌کشد)'); reader = await engine(); } return reader; };
   try {
     var total = 1;
     if (isPdf) {
@@ -199,36 +243,52 @@ async function read(file, progress) {
       catch (e) { throw fail(e && e.name === 'PasswordException' ? 'password' : 'pdf'); }
       total = doc.numPages;
     }
-    var count = Math.min(total, MAX_PAGES);
-    for (var n = 0; n < count; n++) {
-      var say = (function (n) { return function (t) { progress((count > 1 ? 'صفحهٔ ' + (n + 1) + ' از ' + count + ' · ' : '') + t); }; })(n);
-      say('باز کردن برگه');
-      var picture, written = [];
-      if (isPdf) {
-        var p = await doc.getPage(n + 1), base = p.getViewport({ scale: 1 });
-        var viewport = p.getViewport({ scale: SIDE / Math.max(base.width, base.height) });
-        picture = blank(viewport.width, viewport.height);
-        await p.render({ canvas: picture, canvasContext: pen(picture), viewport: viewport }).promise;
-        if (p.rotate === 0) written = pdfWords(await p.getTextContent(), viewport, lib);
-      } else picture = await photo(file);
-      var page;
+    var count = Math.min(total, MAX_PAGES), texts = [];
+    var say = function (n) { return function (t) { progress((count > 1 ? 'صفحهٔ ' + (n + 1) + ' از ' + count + ' · ' : '') + t); }; };
+    var draw = async function (n) {
+      var p = await doc.getPage(n + 1), base = p.getViewport({ scale: 1 });
+      var viewport = p.getViewport({ scale: SIDE / Math.max(base.width, base.height) });
+      var picture = blank(viewport.width, viewport.height);
+      await p.render({ canvas: picture, canvasContext: pen(picture), viewport: viewport }).promise;
+      return picture;
+    };
+    // اول نوشتهٔ خود PDF برای همهٔ صفحه‌ها خوانده می‌شود؛ خیلی سریع است
+    if (isPdf) for (var t = 0; t < count; t++) {
+      say(t)('خواندن نوشته‌های PDF');
+      var one = await doc.getPage(t + 1), written = [];
+      if (one.rotate === 0) {
+        var whole = one.getViewport({ scale: 1 });
+        written = pdfWords(await one.getTextContent(), one.getViewport({ scale: SIDE / Math.max(whole.width, whole.height) }), lib);
+      }
       var exact = L.exactRows(written);
-      if (exact.length) {
-        var head = L.readHeader(L.rows(written));
-        page = { picture: picture, found: exact, header: head };
-      } else {
-        var got = await readPicture(await need(), picture, say);
-        page = { picture: picture, found: got.found, header: L.headerOr(L.readHeader(L.rows(written)), L.readHeader(L.rows(got.first))) };
+      if (exact.length) good = true;
+      texts.push({ written: written, exact: exact });
+    }
+    for (var n = 0; n < count; n++) {
+      say(n)('باز کردن برگه');
+      var text = isPdf ? texts[n] : { written: [], exact: [] };
+      var picture = isPdf ? await draw(n) : await photo(file);
+      var page;
+      if (text.exact.length) page = { picture: picture, found: text.exact, header: L.readHeader(L.rows(text.written)) };
+      // صفحهٔ پُرنوشته‌ای که آزمایشی ندارد (توضیحات، امضا) وقتی بقیهٔ فایل درست خوانده شده، دوباره مثل عکس خوانده نمی‌شود
+      else if (good && text.written.length >= TEXT_PAGE) page = { picture: picture, found: [], header: L.readHeader(L.rows(text.written)) };
+      else {
+        var got = await readPicture(await need(), picture, say(n));
+        page = { picture: picture, found: got.found, header: L.headerOr(L.readHeader(L.rows(text.written)), L.readHeader(L.rows(got.first))) };
       }
       page.found = page.found.filter(function (f) { if (seen.has(f.row.test.id)) return false; seen.add(f.row.test.id); return true; });
       page.unread = n === 0 && total > count ? total - count : 0;
       pages.push(count > SMALL_AFTER ? shrink(page) : page);
     }
     return pages;
+  } catch (e) {
+    if (reader) { close(); reader = null; }
+    throw e;
   } finally {
-    if (worker) worker.terminate();
     if (doc) doc.loadingTask.destroy();
+    reading--;
+    if (ready) rest();
   }
 }
-return { read: read, MAX_PAGES: MAX_PAGES };
+return { read: read, warm: warm, MAX_PAGES: MAX_PAGES };
 })();
