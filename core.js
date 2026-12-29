@@ -216,9 +216,11 @@ function workDay(plan, jdn, isHoliday) {
   return { work: true, hours: special || from.hours, shift: from.shift, extra: !!(own && own.extra) };
 }
 function monthSummary(plan, jy, jm, today, isHoliday) {
+  return spanSummary(plan, j2d(jy, jm, 1), monthLength(jy, jm), today, isHoliday);
+}
+function spanSummary(plan, start, length, today, isHoliday) {
   var out = { workDays: 0, planned: 0, done: 0, over: 0, leave: 0, mission: 0 };
-  var start = j2d(jy, jm, 1);
-  for (var d = 0; d < monthLength(jy, jm); d++) {
+  for (var d = 0; d < length; d++) {
     var jdn = start + d, w = workDay(plan, jdn, isHoliday), expected = w && w.work ? w.hours * 60 : 0;
     if (w && w.extra) { out.workDays++; var h = plan.logs[jdn]; if (h != null) { out.done += h; out.over += h; } else if (jdn <= today) { out.done += expected; out.over += expected; } continue; }
     if (expected) { out.workDays++; out.planned += expected; }
@@ -275,6 +277,6 @@ function declination(lat, lon, ms) {
 
 setHijriTable(BUILTIN);
 var api = { setHijriTable: setHijriTable, g2d: g2d, d2g: d2g, j2d: j2d, d2j: d2j, monthLength: monthLength, weekday: weekday, hijri: hijri, hijriToJdn: hijriToJdn,
-  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, sun: sunAt, declination: declination, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
+  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, sun: sunAt, declination: declination, workDay: workDay, monthSummary: monthSummary, spanSummary: spanSummary, fmod: fmod };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
