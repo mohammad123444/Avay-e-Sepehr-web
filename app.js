@@ -345,6 +345,10 @@ screens.work = function () {
         '<button type="button" data-drop="' + i + '" aria-label="حذف مرحلهٔ ' + n + '"' + (stages.length < 2 ? ' disabled' : '') + '>✕</button></div>';
     }).join('') +
     (stages.length < 12 ? '<button type="button" class="pill gap" id="add-stage">＋ افزودن مرحله</button>' : '') +
+    '<p class="soft gap">ساعتِ متفاوت برای روزهای هفته (خالی = ساعتِ مرحله)</p><div class="weekhours">' + WEEK.map(function (name, i) {
+      var v = dayDraft ? dayDraft[i] : p.dayHours && p.dayHours[i] ? fa(p.dayHours[i]) : '';
+      return '<label>' + name + '<input id="wd' + i + '" inputmode="decimal" value="' + esc(v) + '"></label>';
+    }).join('') + '</div>' +
     '<label>شروعِ مرحلهٔ ۱ (برای انتخاب لمس کنید)<input id="from-date" readonly inputmode="none" value="' + (startText !== null ? esc(startText) : fa(s.jy + '/' + s.jm + '/' + s.jd)) + '"></label>' +
     '<label class="check"><input type="checkbox" id="thursday"' + (p.offWeekdays.indexOf(5) >= 0 ? ' checked' : '') + '>پنجشنبه‌ها تعطیل</label>' +
     '<label class="check"><input type="checkbox" id="friday"' + (p.offWeekdays.indexOf(6) >= 0 ? ' checked' : '') + '>جمعه‌ها تعطیل</label>' +
@@ -364,7 +368,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۴</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۵</p>';
 };
 
 function applyTheme() {
@@ -424,7 +428,7 @@ function convert() {
 }
 function chooseCity(city) { state.city = city.slice(0, 4); save(); render(); }
 
-var stages = null, startText = null;
+var stages = null, startText = null, dayDraft = null;
 /* انتخاب تاریخ شروع از روی تقویم */
 var startView = null, startSel = 0;
 function drawStart() {
@@ -464,6 +468,7 @@ document.addEventListener('click', function (e) {
 });
 /* آنچه در فرم نوشته شده پیش از بازسازیِ صفحه نگه داشته می‌شود */
 function readStages() {
+  dayDraft = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return document.getElementById('wd' + i).value; });
   var hoursIn = document.querySelectorAll('.st-hours'), days = document.querySelectorAll('.st-days');
   document.querySelectorAll('.st-type').forEach(function (t, i) {
     var h = latin(hoursIn[i].value.trim());
@@ -479,12 +484,21 @@ function applyPlan() {
   var ok = blocks.every(function (b) { return b.days >= 1 && b.days <= 366 && Math.floor(b.days) === b.days && (!b.work || (b.hours >= 1 && b.hours <= 24)); }) && blocks.some(function (b) { return b.work; }) &&
     start.length === 3 && start[0] >= 1300 && start[0] <= 1600 && start[1] >= 1 && start[1] <= 12 && start[2] >= 1 && start[2] <= C.monthLength(start[0], start[1]);
   if (!ok) { alert('روزها، ساعت‌ها یا تاریخ شروع را درست وارد کنید. دست‌کم یک مرحلهٔ کاری لازم است.'); return; }
+  var dayHours = {}, wrong = dayDraft.some(function (text, i) {
+    var t = latin(text.trim()).replace('٫', '.'), h = Number(t);
+    if (!t) return false;
+    if (!(h >= 1 && h <= 24)) return true;
+    dayHours[i] = h;
+    return false;
+  });
+  if (wrong) { alert('ساعتِ روزهای هفته باید بین ۱ تا ۲۴ باشد یا خالی بماند.'); return; }
+  p.dayHours = dayHours;
   p.enabled = true;
   p.blocks = blocks;
   p.startJdn = C.j2d(start[0], start[1], start[2]);
   p.offWeekdays = [['thursday', 5], ['friday', 6]].filter(function (x) { return document.getElementById(x[0]).checked; }).map(function (x) { return x[1]; });
   p.offOnHolidays = document.getElementById('holidays').checked;
-  stages = null; startText = null; save(); render();
+  stages = null; startText = null; dayDraft = null; save(); render();
 }
 function exportFile() {
   var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
@@ -507,7 +521,7 @@ function cleanNotes(all) {
 function restore(text) {
   var o = JSON.parse(text), d = o && o.app === KEY && o.data, p = d && d.plan;
   var num = function (v) { return typeof v === 'number' && isFinite(v); };
-  if (!p || !Array.isArray(d.city) || typeof d.city[0] !== 'string' || !num(d.city[1]) || !num(d.city[2]) || !Array.isArray(p.blocks) || p.blocks.length !== 2 ||
+  if (!p || !Array.isArray(d.city) || typeof d.city[0] !== 'string' || !num(d.city[1]) || !num(d.city[2]) || !Array.isArray(p.blocks) || !p.blocks.length ||
       !p.blocks.every(function (b) { return num(b.days) && b.days >= 0 && num(b.hours) && SHIFTS[b.shift]; }) || !num(p.startJdn) || !Array.isArray(p.offWeekdays) || !p.exceptions || !p.logs) throw new Error('bad');
   state = Object.assign(fresh(), d);
   state.notes = cleanNotes(d.notes);

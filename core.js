@@ -211,7 +211,9 @@ function workDay(plan, jdn, isHoliday) {
   if (!own && work && plan.offOnHolidays && isHoliday(jdn)) work = false;
   if (!work) return { work: false, hours: 0, leave: own && own.leave };
   var from = block.work ? block : plan.blocks.filter(function (b) { return b.work; })[0] || { hours: 8, shift: 'day' };
-  return { work: true, hours: from.hours, shift: from.shift, extra: !!(own && own.extra) };
+  /* ساعتِ ویژهٔ یک روزِ هفته بر ساعتِ مرحله مقدم است */
+  var special = plan.dayHours && plan.dayHours[weekday(jdn)];
+  return { work: true, hours: special || from.hours, shift: from.shift, extra: !!(own && own.extra) };
 }
 function monthSummary(plan, jy, jm, today, isHoliday) {
   var out = { workDays: 0, planned: 0, done: 0, over: 0, leave: 0, mission: 0 };
