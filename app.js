@@ -233,8 +233,12 @@ function zoneHours(jdn, name) {
     .formatToParts(at).forEach(function (x) { p[x.type] = +x.value; });
   return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - at.getTime()) / 3600000;
 }
-function cityPicker() {
-  return '<div class="card"><h2>' + esc(state.city[0]) + (state.city[3] !== state.city[0] ? ' <span class="soft">' + esc(state.city[3]) + '</span>' : '') + '</h2>' +
+/* دو مکانِ اضافهٔ آب‌وهوا؛ شهرِ اصلی (اوقات و قبله) همان state.city می‌ماند */
+var slot = 0, SLOTS = ['شهر اصلی', 'مکان دوم', 'مکان سوم'];
+function place(i) { return i ? (state.places && state.places[i - 1]) || null : state.city; }
+function cityPicker(city, empty) {
+  if (city === undefined) city = state.city;
+  return '<div class="card"><h2>' + (city ? esc(city[0]) + (city[3] !== city[0] ? ' <span class="soft">' + esc(city[3]) + '</span>' : '') : empty) + '</h2>' +
     '<div class="find"><input id="search" placeholder="شهر، بخش یا روستا" aria-label="جست‌وجوی شهر"><button class="icon" id="gps" aria-label="نزدیک‌ترین شهر به من" title="نزدیک‌ترین شهر به من"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="found"></div></div>';
 }
 screens.prayer = function () {
@@ -251,7 +255,14 @@ screens.prayer = function () {
     '<p class="soft gap">نسخهٔ وب اذان پخش نمی‌کند.</p></div>';
 };
 
-screens.weather = function () { return cityPicker() + '<div id="wx"></div>'; };
+screens.weather = function () {
+  var city = place(slot);
+  return '<div class="wx-places">' + SLOTS.map(function (name, i) {
+    var c = place(i);
+    return '<button type="button" data-slot="' + i + '"' + (i === slot ? ' class="on" aria-pressed="true"' : '') + '><small>' + name + '</small>' + (c ? esc(c[0]) : '＋ افزودن') + '</button>';
+  }).join('') + '</div>' + cityPicker(city, SLOTS[slot]) +
+    (city ? '<div id="wx"></div>' + (slot ? '<button type="button" class="pill gap" data-forget="' + slot + '">حذف این مکان</button>' : '') : '<p class="soft center">شهر، بخش یا روستای موردنظر را جست‌وجو کنید.</p>');
+};
 
 var heading = null, listening = false;
 /* انحراف مغناطیسی ایران، تقریبی (درجه به شرق) */
@@ -368,7 +379,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۶</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۸</p>';
 };
 
 function applyTheme() {
@@ -404,7 +415,7 @@ function render() {
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
-  if (tab === 'weather') Weather.show(state.city);
+  if (tab === 'weather' && place(slot)) Weather.show(place(slot));
   if (tab !== 'qibla' && listening) {
     window.removeEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOrientation);
     listening = false; heading = null; aligned = false;
@@ -426,7 +437,11 @@ function convert() {
   var all = dates(jdn);
   out.innerHTML = '<p><b>' + WEEK[C.weekday(jdn)] + '</b><br>شمسی: ' + all.s + '<br>میلادی: ' + all.g + '<br>قمری: ' + all.h + '</p>';
 }
-function chooseCity(city) { state.city = city.slice(0, 4); save(); render(); }
+function chooseCity(city) {
+  if (tab === 'weather' && slot) (state.places = state.places || [null, null])[slot - 1] = city.slice(0, 4);
+  else state.city = city.slice(0, 4);
+  save(); render();
+}
 
 var stages = null, startText = null, dayDraft = null;
 /* انتخاب تاریخ شروع از روی تقویم */
@@ -525,6 +540,7 @@ function restore(text) {
       !p.blocks.every(function (b) { return num(b.days) && b.days >= 0 && num(b.hours) && SHIFTS[b.shift]; }) || !num(p.startJdn) || !Array.isArray(p.offWeekdays) || !p.exceptions || !p.logs) throw new Error('bad');
   state = Object.assign(fresh(), d);
   state.notes = cleanNotes(d.notes);
+  state.places = [0, 1].map(function (i) { var c = Array.isArray(d.places) && d.places[i]; return Array.isArray(c) && typeof c[0] === 'string' && num(c[1]) && num(c[2]) ? c.slice(0, 4) : null; });
   if (['auto', 'light', 'dark'].indexOf(state.theme) < 0) state.theme = 'auto';
   if (window.LabUI && Array.isArray(o.lab)) LabUI.restore(o.lab);
   save(); render();
@@ -679,7 +695,9 @@ document.addEventListener('toggle', function (e) { if (e.target.dataset && e.tar
 document.addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'prayer') selected = today(); shown = C.d2j(selected); render(); window.scrollTo(0, 0); }
+  if (b.dataset.slot) { slot = +b.dataset.slot; render(); }
+  else if (b.dataset.forget) { if (!confirm('این مکان حذف شود؟')) return; state.places[+b.dataset.forget - 1] = null; save(); render(); }
+  else if (b.dataset.tab) { slot = 0; tab = b.dataset.tab; if (tab === 'prayer') selected = today(); shown = C.d2j(selected); render(); window.scrollTo(0, 0); }
   else if (b.dataset.fal) { if (b.dataset.fal === 'draw') showFal(true); else document.getElementById('overlay').hidden = true; }
   else if (b.id === 'fal') showFal(false);
   else if (b.dataset.jump) { selected = +b.dataset.jump; shown = C.d2j(selected); render(); }

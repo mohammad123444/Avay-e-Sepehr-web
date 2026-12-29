@@ -168,6 +168,23 @@ function draw() {
     (busy[key] ? '' : '<button class="main" data-wx="refresh">به‌روزرسانی</button>') +
     '<p class="soft center gap">' + (data ? 'آخرین دریافت: ' + new Date(data.at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) + '<br>' : '') + 'داده: Open-Meteo.com (CC BY 4.0) · برآورد مدل هواشناسی</p>';
   box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; fill(d); });
+  paint(box);
+}
+/* عکسِ شهر کم‌رنگ پشتِ کارتِ دما، با توضیح و نام عکاس */
+function paint(box) {
+  var card = box.querySelector('.wx-now');
+  if (!card || !root.CityPhoto) return;
+  var p = root.CityPhoto.get(current.key, current.city[0], draw);
+  if (!p) return;
+  var veil = 'color-mix(in srgb,var(--card) 70%,transparent)';
+  card.style.background = 'linear-gradient(' + veil + ',' + veil + '),url("' + p.data + '") center/cover';
+  var note = document.createElement('p'), link = document.createElement('a');
+  note.className = 'wx-photo';
+  note.textContent = p.caption;
+  link.textContent = 'تصویر: ' + p.credit;
+  if (/^https:/.test(p.page)) { link.href = p.page; link.target = '_blank'; link.rel = 'noopener'; }
+  note.appendChild(link);
+  card.appendChild(note);
 }
 function get(url) {
   var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
