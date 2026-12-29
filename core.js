@@ -230,8 +230,51 @@ function monthSummary(plan, jy, jm, today, isHoliday) {
   return out;
 }
 
+/* جای خورشید از روی مکان و ساعت، همان SunMath برنامهٔ اندروید (آزیموت از شمال واقعی). */
+function sun(lat, lon, ms) {
+  var R = Math.PI / 180, n = ms / 86400000 + 2440587.5 - 2451545;
+  var g = fmod(357.528 + 0.9856003 * n, 360) * R;
+  var L = (fmod(280.46 + 0.9856474 * n, 360) + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * R;
+  var e = (23.439 - 0.0000004 * n) * R;
+  var ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  var H = fmod(280.46061837 + 360.98564736629 * n + lon, 360) * R - ra, p = lat * R;
+  var el = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(H));
+  var az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(H));
+  return { az: fmod(az / R, 360), el: el / R };
+}
+
+/* انحراف مغناطیسی (درجه، شرق مثبت) با مدل جهانی WMM2025 (NOAA/BGS، مالکیت عمومی)، معتبر تا پایان ۲۰۲۹. */
+var WMM = '-29351.8 0 12 0,-1410.8 4545.4 9.7 -21.5,-2556.6 0 -11.6 0,2951.1 -3133.6 -5.2 -27.7,1649.3 -815.1 -8 -12.1,1361 0 -1.3 0,-2404.1 -56.6 -4.2 4,1243.8 237.5 .4 -.3,453.6 -549.5 -15.6 -4.1,895 0 -1.6 0,799.5 278.6 -2.4 -1.1,55.7 -133.9 -6 4.1,-281.1 212 5.6 1.6,12.1 -375.6 -7 -4.4,-233.2 0 .6 0,368.9 45.4 1.4 -.5,187.2 220.2 0 2.2,-138.7 -122.9 .6 .4,-142 43 2.2 1.7,20.9 106.1 .9 1.9,64.4 0 -.2 0,63.8 -18.4 -.4 .3,76.9 16.8 .9 -1.6,-115.7 48.8 1.2 -.4,-40.9 -59.8 -.9 .9,14.9 10.9 .3 .7,-60.7 72.7 .9 .9,79.5 0 0 0,-77 -48.9 -.1 .6,-8.8 -14.4 -.1 .5,59.3 -1 .5 -.8,15.8 23.4 -.1 0,2.5 -7.4 -.8 -1,-11.1 -25.1 -.8 .6,14.2 -2.3 .8 -.2,23.2 0 -.1 0,10.8 7.1 .2 -.2,-17.5 -12.6 0 .5,2 11.4 .5 -.4,-21.7 -9.7 -.1 .4,16.9 12.7 .3 -.5,15 .7 .2 -.6,-16.8 -5.2 0 .3,.9 3.9 .2 .2,4.6 0 0 0,7.8 -24.8 -.1 -.3,3 12.2 .1 .3,-.2 8.3 .3 -.3,-2.5 -3.3 -.3 .3,-13.1 -5.2 0 .2,2.4 7.2 .3 -.1,8.6 -.6 -.1 -.2,-8.7 .8 .1 .4,-12.9 10 -.1 .1,-1.3 0 .1 0,-6.4 3.3 0 0,.2 0 .1 0,2 2.4 .1 -.2,-1 5.3 0 .1,-.6 -9.1 -.3 -.1,-.9 .4 0 .1,1.5 -4.2 -.1 0,.9 -3.8 -.1 -.1,-2.7 .9 0 .2,-3.9 -9.1 0 0,2.9 0 0 0,-1.5 0 0 0,-2.5 2.9 0 .1,2.4 -.6 0 0,-.6 .2 0 .1,-.1 .5 -.1 0,-.6 -.3 0 0,-.1 -1.2 0 .1,1.1 -1.7 -.1 0,-1 -2.9 -.1 0,-.2 -1.8 -.1 0,2.6 -2.3 -.1 0,-2 0 0 0,-.2 -1.3 0 0,.3 .7 0 0,1.2 1 0 -.1,-1.3 -1.4 0 .1,.6 0 0 0,.6 .6 .1 0,.5 -.1 0 0,-.1 .8 0 0,-.4 .1 0 0,-.2 -1 -.1 0,-1.3 .1 0 0,-.7 .2 -.1 -.1'.split(',').map(function (r) { return r.split(' ').map(Number); });
+function declination(lat, lon, ms) {
+  var R = Math.PI / 180, t = 1970 + ms / 31556952000 - 2025;
+  var a = 6378.137, e2 = 0.00669437999014, sp = Math.sin(lat * R), N = a / Math.sqrt(1 - e2 * sp * sp);
+  var x = N * Math.cos(lat * R), z = N * (1 - e2) * sp, r = Math.sqrt(x * x + z * z);
+  var c = z / r, s = Math.max(x / r, 1e-10), P = [[1]], dP = [[0]], X = 0, Y = 0, Z = 0, i = 0;
+  for (var n = 1; n <= 12; n++) {
+    P[n] = []; dP[n] = [];
+    var q = Math.pow(6371.2 / r, n + 2);
+    for (var m = 0; m <= n; m++) {
+      if (m === n) {
+        var f = n === 1 ? 1 : Math.sqrt(1 - 1 / (2 * n));
+        P[n][m] = f * s * P[n - 1][m - 1]; dP[n][m] = f * (s * dP[n - 1][m - 1] + c * P[n - 1][m - 1]);
+      } else {
+        var K = Math.sqrt(n * n - m * m), J = 0, p2 = 0, d2 = 0;
+        if (m <= n - 2) { J = Math.sqrt((n - 1) * (n - 1) - m * m); p2 = P[n - 2][m]; d2 = dP[n - 2][m]; }
+        P[n][m] = ((2 * n - 1) * c * P[n - 1][m] - J * p2) / K;
+        dP[n][m] = ((2 * n - 1) * (c * dP[n - 1][m] - s * P[n - 1][m]) - J * d2) / K;
+      }
+      var w = WMM[i++], g = w[0] + t * w[2], h = w[1] + t * w[3], cm = Math.cos(m * lon * R), sm = Math.sin(m * lon * R);
+      X += q * (g * cm + h * sm) * dP[n][m];
+      Y += q * m * (g * sm - h * cm) * P[n][m] / s;
+      Z -= q * (n + 1) * (g * cm + h * sm) * P[n][m];
+    }
+  }
+  var psi = Math.asin(c) - lat * R;
+  return Math.atan2(Y, X * Math.cos(psi) - Z * Math.sin(psi)) / R;
+}
+
 setHijriTable(BUILTIN);
 var api = { setHijriTable: setHijriTable, g2d: g2d, d2g: d2g, j2d: j2d, d2j: d2j, monthLength: monthLength, weekday: weekday, hijri: hijri, hijriToJdn: hijriToJdn,
-  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
+  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, sun: sun, declination: declination, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

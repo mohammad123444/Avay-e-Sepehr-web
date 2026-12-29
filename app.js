@@ -48,6 +48,7 @@ function dates(jdn) {
 /* چه بخشی از امروز گذشته است (۰ تا ۱) */
 function dayPart() { var d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; }
 function tickDay() {
+  drawSun();
   var el = document.querySelector('.day.today');
   if (!el || document.hidden) return;
   if (+el.dataset.day !== today()) render(); else el.style.setProperty('--p', dayPart());
@@ -216,7 +217,7 @@ function dayCard() {
     list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
     '</div>' + (notes.length || upcoming.length ? '<div class="card"><h2>یادداشت و کارها</h2>' : '') +
     notes.map(function (n, i) {
-      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
+      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
     }).join('') +
     (upcoming.length ? '<p class="soft gap">پیشِ رو</p>' + upcoming.map(function (x) {
       var j = C.d2j(x[0]);
@@ -343,8 +344,103 @@ screens.weather = function () {
 };
 
 var heading = null, listening = false;
-/* انحراف مغناطیسی ایران، تقریبی (درجه به شرق) */
-function declination() { var c = state.city; return c[3] === 'خارج از ایران' ? 0 : 4.8 + 0.25 * (c[1] - 35.7); }
+/* کالیبراسیون، مثل QiblaCalibration.kt: یک عدد (درجه) که به همهٔ خوانده‌ها اضافه می‌شود.
+   حالت ۰ خودکار، ۱ با خورشید، ۲ دستی. rawHeading جهت بدون تصحیح است. */
+var rawHeading = null, calOpen = false, calWay = 0, calBusy = false, calMsg = '';
+function calib() { return state.cal || (state.cal = { mode: 0, sun: 0, manual: 0 }); }
+function calOffset() { var c = calib(); return c.mode === 1 ? c.sun : c.mode === 2 ? c.manual : 0; }
+function signed(v) { return Math.abs(v) < 0.05 ? fa(0) + '°' : (v > 0 ? '+' : '−') + fa(Math.abs(v).toFixed(1)).replace('.', '٫') + '°'; }
+function sunTimes() {
+  var day = new Date(); day.setHours(0, 0, 0, 0);
+  var find = function (lo, hi) {
+    var out = [], from = null, last = null;
+    for (var i = 0; i <= 289; i++) {
+      var t = day.getTime() + i * 300000, el = C.sun(state.city[1], state.city[2], t).el;
+      if (i < 289 && el >= lo && el <= hi) { if (from === null) from = t; last = t; }
+      else if (from !== null) { out.push([from, last]); from = null; }
+    }
+    return out;
+  };
+  var w = find(20, 65); if (!w.length) w = find(8, 80);
+  if (!w.length) return 'امروز خورشید به اندازهٔ کافی بالا نمی‌آید؛ یک روز دیگر امتحان کنید.';
+  var hm = function (ms) { var d = new Date(ms); return fa(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)); };
+  return 'بهترین زمان امروز ' + w.map(function (x) { return 'از ساعت ' + hm(x[0]) + ' تا ' + hm(x[1]); }).join(' و ') + ' است.';
+}
+function calButton(key, v, label, on) { return '<button type="button" class="pill' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-' + key + '="' + v + '">' + label + '</button>'; }
+function calPanel() {
+  if (!calOpen) return '';
+  var c = calib(), h = '<div class="calrow">' + ['خودکار', 'با خورشید', 'دستی'].map(function (n, i) { return calButton('calmode', i, n, c.mode === i); }).join('') + '</div>';
+  var go = function (label, off) { return '<button type="button" class="main gap" data-calgo="1"' + (calBusy || off ? ' disabled' : '') + '>' + (calBusy ? 'در حال اندازه‌گیری… ثابت نگه دارید' : label) + '</button>'; };
+  if (c.mode === 0) h += '<p>کاری لازم نیست! برنامه انحراف مغناطیسیِ تقریبیِ محل را حساب می‌کند و از حسگر گوشی استفاده می‌کند. اگر هنوز چند درجه اختلاف می‌بینید، «با خورشید» یا «دستی» را امتحان کنید.</p>';
+  else if (c.mode === 1) {
+    var el = C.sun(state.city[1], state.city[2], Date.now()).el, dark = el < 8 || el > 80;
+    h += '<p>۱. جایی بایستید که آفتاب مستقیم بتابد و گوشی را کاملاً صاف و افقی بگیرید.<br>۲. یک خودکار را عمودی روی گوشی نگه دارید.<br>۳. گوشی را بچرخانید تا سایهٔ خودکار هم‌راستای گوشی شود و به سمت پایین آن بیفتد.<br>۴. «ثبت» را بزنید و دو ثانیه ثابت بمانید.</p>' +
+      (dark ? '<p class="calwarn">' + sunTimes() + '</p>' : '') + go('ثبت', dark);
+  } else {
+    h += '<div class="calrow">' + calButton('calway', 0, 'کنار قطب‌نمای دیگر', calWay === 0) + calButton('calway', 1, 'روبه‌روی محراب مسجد', calWay === 1) + '</div>';
+    h += calWay === 0
+      ? '<p>۱. قطب‌نما را روی سطح صاف و دور از آهن، آهن‌ربا و وسایل برقی بگذارید.<br>۲. گوشی را کنارش بگذارید و بچرخانید تا بالای گوشی همان سمتی باشد که عقربه شمال را نشان می‌دهد.<br>۳. «تنظیم شمال» را بزنید و دو ثانیه دست نزنید.</p>' + go('تنظیم شمال')
+      : '<p>۱. در مسجدی که از محرابش مطمئنید، درست روبه‌روی محراب بایستید.<br>۲. گوشی را صاف و افقی بگیرید و بالای آن را به سمت محراب نگه دارید.<br>۳. دکمهٔ زیر را بزنید و دو ثانیه ثابت بمانید.</p>' + go('الان روبه‌روی قبله‌ام');
+  }
+  if (c.mode) {
+    var saved = c.mode === 1 ? c.sun : c.manual;
+    h += '<p><b>تصحیح ثبت‌شده: <bdi>' + signed(saved) + '</bdi></b></p>' +
+      (Math.abs(saved) >= 0.05 ? '<button type="button" class="pill" data-calreset="1">حذف تصحیح</button>' : '') +
+      '<p class="soft">این تصحیح خطای حسگر خود گوشی است و برای همیشه می‌ماند، حتی در شهر دیگر.</p>';
+  }
+  return h + (calMsg ? '<p role="status"><b>' + calMsg + '</b></p>' : '');
+}
+function drawCal() {
+  var el = document.getElementById('calbox'), sky = document.getElementById('sky-open');
+  if (el) el.innerHTML = calPanel();
+  if (sky) sky.dataset.off = calOffset(); /* «شکار آسمان» همیشه آخرین تصحیح را بگیرد */
+}
+/* دو ثانیه خواندن و میانگین‌گیری؛ اگر گوشی تکان بخورد، ثبت نمی‌شود. */
+function calMeasure() {
+  if (calBusy) return;
+  var mode = calib().mode, way = calWay;
+  calBusy = true; calMsg = ''; rawHeading = null;
+  startCompass(); /* همین‌جا، چون آیفون فقط با لمس کاربر اجازه می‌دهد */
+  drawCal();
+  var samples = [], waited = 0;
+  var done = function (msg) { clearInterval(timer); calBusy = false; calMsg = msg; drawCal(); turnNeedle(); };
+  var timer = setInterval(function () {
+    if (tab !== 'qibla' || document.hidden) return done('اندازه‌گیری نیمه‌کاره ماند؛ دوباره امتحان کنید.');
+    if (rawHeading === null) { if ((waited += 50) > 5000) done('قطب‌نما خوانده نشد؛ اجازهٔ حسگر را بررسی کنید.'); return; }
+    samples.push(rawHeading);
+    if (samples.length < 40) return;
+    var R = Math.PI / 180, s = 0, c = 0;
+    samples.forEach(function (a) { s += Math.sin(a * R); c += Math.cos(a * R); });
+    var mean = C.fmod(Math.atan2(s, c) / R, 360);
+    var diff = function (a, b) { return C.fmod(b - a + 180, 360) - 180; };
+    if (samples.some(function (a) { return Math.abs(diff(mean, a)) > 8; })) return done('گوشی تکان خورد؛ ثابت‌تر نگه دارید و دوباره امتحان کنید.');
+    var lat = state.city[1], lon = state.city[2];
+    var known = mode === 1 ? C.sun(lat, lon, Date.now()).az : way === 0 ? declination() : C.qibla(lat, lon);
+    var off = Math.round(diff(mean, known) * 10) / 10;
+    if (Math.abs(off) > 45) return done('اختلاف خیلی زیاد بود. گوشی را به شکل ۸ بچرخانید، از فلز و آهن‌ربا دور کنید و دوباره امتحان کنید.');
+    calib()[mode === 1 ? 'sun' : 'manual'] = off; save(); heading = null;
+    done('ثبت شد (<bdi>' + signed(off) + '</bdi>)');
+  }, 50);
+}
+/* انحراف مغناطیسی محل (درجه به شرق)، برای همه‌جای جهان؛ یک بار برای هر شهر در روز حساب می‌شود. */
+var declKey = '', declValue = 0;
+function declination() {
+  var c = state.city, key = c[1] + ',' + c[2] + ',' + Math.floor(Date.now() / 86400000);
+  if (key !== declKey) { declKey = key; declValue = C.declination(c[1], c[2], Date.now()); }
+  return declValue;
+}
+/* قبله از روی خورشید، مثل sunGuide نسخهٔ اندروید؛ بدون قطب‌نما. */
+function sunGuide() {
+  var lat = state.city[1], lon = state.city[2], s = C.sun(lat, lon, Date.now()), q = C.qibla(lat, lon);
+  if (s.el < 8 || s.el > 80) return '<p class="soft">راهنمای خورشید وقتی نمایش داده می‌شود که خورشید نه خیلی پایین و نه بالای سر باشد.</p>';
+  var side = function (from) {
+    var a = C.fmod(q - from + 180, 360) - 180, v = Math.abs(a);
+    return v < 1 ? 'درست جلوی شما' : v > 179 ? 'درست پشت سر شما' : fa(Math.round(v)) + '° سمت ' + (a > 0 ? 'راست' : 'چپ');
+  };
+  return '<p><b>☀️ قبله از روی خورشید</b><br>رو به خورشید: قبله ' + side(s.az) + '<br>پشت به خورشید (سایه جلوی شماست): قبله ' + side(s.az + 180) +
+    '</p><p class="soft">مستقیم به خورشید نگاه نکنید.</p>';
+}
+function drawSun() { var el = document.getElementById('sunguide'); if (el) el.innerHTML = sunGuide(); }
 screens.qibla = function () {
   var c = state.city, q = C.qibla(c[1], c[2]), marks = '';
   var turn = function (a) { return ' transform="rotate(' + a + ' 130 130)"'; };
@@ -368,7 +464,7 @@ screens.qibla = function () {
     '<path d="M130 17l-9-15h18z" fill="#ff5a67" stroke="#fff" stroke-width="1.5"/>' +
     '<circle cx="130" cy="130" r="11" fill="url(#bezel)"/><circle cx="130" cy="130" r="4" fill="#0d1233"/></svg>' +
     '<p id="hint" class="soft">بالای صفحه شمال است. برای چرخیدنِ خودکار، قبله‌نما را روشن کنید و گوشی را افقی نگه دارید.</p>' +
-    '<button class="main gap" id="start">روشن کردن قبله‌نما</button><button class="main gap" id="sky-open" data-lat="' + state.city[1] + '" data-lon="' + state.city[2] + '" data-decl="' + declination() + '">✨ شکار آسمان (دوربین)</button><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
+    '<button class="main gap" id="start">روشن کردن قبله‌نما</button><button class="main gap" id="sky-open" data-lat="' + state.city[1] + '" data-lon="' + state.city[2] + '" data-off="' + calOffset() + '" data-decl="' + declination() + '">✨ شکار آسمان (دوربین)</button><div id="sunguide">' + sunGuide() + '</div><button type="button" class="pill gap" data-calopen="1">🧭 کالیبراسیون قطب‌نما</button><div id="calbox">' + calPanel() + '</div><p class="soft gap">دور از فلز و آهن‌ربا. دقت قطب‌نمای مرورگر تقریبی است.</p></div>';
 };
 var aligned = false;
 function turnNeedle() {
@@ -386,7 +482,8 @@ function onOrientation(e) {
   var h = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
   if (h === null) return;
   var screenTurn = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-  h = C.fmod(h + screenTurn + declination(), 360);
+  rawHeading = C.fmod(h + screenTurn + declination(), 360);
+  h = C.fmod(rawHeading + calOffset(), 360);
   heading = heading === null ? h : C.fmod(heading + (C.fmod(h - heading + 180, 360) - 180) * 0.15, 360);
   turnNeedle();
 }
@@ -599,6 +696,48 @@ function applyPlan() {
   p.offOnHolidays = document.getElementById('holidays').checked;
   stages = null; startText = null; dayDraft = null; save(); render();
 }
+/* یادآوری با تقویم خود گوشی: یک فایل ‎.ics با زنگ در همان ساعت */
+function askTime(button) {
+  var row = button.closest('.note'), next = row.nextElementSibling;
+  if (next && next.className === 'icsrow') { next.remove(); return; }
+  var box = document.createElement('div');
+  box.className = 'icsrow';
+  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="09:00"></label><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button>';
+  row.after(box);
+}
+function icsFile(jdn, text, time) {
+  var two = function (n) { return ('0' + n).slice(-2); };
+  /* ظهر UTCِ همان روز؛ شمارهٔ روز ژولیوسی ۲۴۴۰۵۸۸ برابر ۱ ژانویهٔ ۱۹۷۰ است */
+  var d = new Date((jdn - 2440588) * 86400000 + 43200000);
+  var start = d.getUTCFullYear() + two(d.getUTCMonth() + 1) + two(d.getUTCDate()) + 'T' + time.replace(':', '') + '00';
+  var clean = text.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  /* خط‌های بلند طبق RFC 5545 شکسته می‌شوند (حداکثر ۷۵ بایت) */
+  var fold = function (line) {
+    var out = '', size = 0;
+    Array.from(line).forEach(function (ch) {
+      var n = new Blob([ch]).size;
+      if (size + n > 74) { out += '\r\n '; size = 1; }
+      out += ch; size += n;
+    });
+    return out;
+  };
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Avaye Sepehr//FA', 'BEGIN:VEVENT',
+    'UID:' + jdn + '-' + Date.now() + '@avaye-sepehr', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''),
+    'DTSTART:' + start, 'DURATION:PT15M', 'SUMMARY:' + clean,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + clean, 'TRIGGER:PT0S', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+function addToCalendar(button) {
+  var note = notesOf(selected)[+button.dataset.icsgo], time = button.parentNode.querySelector('input').value;
+  if (!note || !/^\d\d:\d\d/.test(time)) return;
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([icsFile(selected, note.t, time.slice(0, 5))], { type: 'text/calendar;charset=utf-8' }));
+  link.download = 'avaye-sepehr-reminder.ics';
+  link.click();
+  setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+  button.parentNode.innerHTML = '<span class="soft">فایل ساخته شد. آن را باز کنید و «افزودن» را بزنید.</span>';
+}
+
 function exportFile() {
   var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
   var link = document.createElement('a');
@@ -811,7 +950,14 @@ document.addEventListener('click', function (e) {
   else if (b.id === 'add-stage') { readStages(); stages.push({ type: 'rest', days: 1, hours: 12 }); render(); }
   else if (b.dataset.drop) { readStages(); stages.splice(+b.dataset.drop, 1); render(); }
   else if (b.id === 'start') startCompass();
+  else if (b.dataset.calopen) { calOpen = !calOpen; calMsg = ''; drawCal(); }
+  else if (b.dataset.calmode) { if (!calBusy) { calib().mode = +b.dataset.calmode; save(); calMsg = ''; heading = null; drawCal(); } }
+  else if (b.dataset.calway) { if (!calBusy) { calWay = +b.dataset.calway; calMsg = ''; drawCal(); } }
+  else if (b.dataset.calgo) calMeasure();
+  else if (b.dataset.calreset) { calib()[calib().mode === 1 ? 'sun' : 'manual'] = 0; save(); heading = null; calMsg = 'تصحیح حذف شد'; drawCal(); }
   else if (b.id === 'export') exportFile();
+  else if (b.dataset.ics) askTime(b);
+  else if (b.dataset.icsgo) addToCalendar(b);
   else if (b.id === 'gps') {
     if (!navigator.geolocation) { alert('موقعیت مکانی در دسترس نیست.'); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {

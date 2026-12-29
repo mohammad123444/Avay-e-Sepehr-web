@@ -380,3 +380,11 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
 #view .weekhours{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 #view .weekhours label{min-width:0;margin:0;text-align:center}
 #view .weekhours input{width:100%;min-width:0;padding:8px 0;text-align:center}
+
+#calbox{text-align:right;line-height:1.9}
+#calbox .calrow{display:flex;gap:6px;margin:10px 0}
+#calbox .calrow button{flex:1}
+#calbox button.on{background:#b9852b;color:#fff}
+#calbox .calwarn{color:var(--red)}
+#calbox button:disabled{opacity:.5}
+.icsrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}

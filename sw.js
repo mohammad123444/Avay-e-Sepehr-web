@@ -1,5 +1,5 @@
 /* برنامه بدون اینترنت هم باز می‌شود. با هر تغییر فایل‌ها شمارهٔ زیر را بالا ببرید. */
-const CACHE = 'avaye-4.0.4';
+const CACHE = 'avaye-4.0.8';
 /* فایل‌های سنگین و ثابت فقط یک بار دانلود می‌شوند؛ اگر یکی‌شان عوض شد این شماره را بالا ببرید */
 const LIB = 'avaye-lib-1';
 const HEAVY = ['vazirmatn.woff2', 'hafez.webp', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'jbig2.wasm', 'openjpeg.wasm'];

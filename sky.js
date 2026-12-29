@@ -409,6 +409,7 @@ function moving(d) {
   ].forEach(function (p) { var h = helio(p[2]); list.push(eq(p[0], [h[0] - earth[0], h[1] - earth[1], h[2] - earth[2]], p[1], 'سیاره')); });
   return list;
 }
+var lastOffset = 0;
 var box, video, canvas, ctx, stream, frame, S, lastFix = 0;
 var fa = function (n) { return String(n).replace(/\d/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[c]; }); };
 function caught() { try { return JSON.parse(localStorage.getItem('sky-caught')) || []; } catch (e) { return []; } }
@@ -431,7 +432,8 @@ function axes() {
     a = S.sensor[0] * D; b = S.sensor[1] * D; g = S.sensor[2] * D;
     t = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D;
   } else { a = -S.look[0] * D; b = (90 + S.look[1]) * D; g = 0; }
-  a += S.fix * D;
+  /* تصحیح کالیبراسیون فقط روی حسگر؛ تنظیم با ماه (fix) باقی‌ماندهٔ خطا را روی آن حساب می‌کند */
+  a += (S.fix - (S.sensor ? S.offset : 0)) * D;
   var X = [cos(a) * cos(g) - sin(a) * sin(b) * sin(g), sin(a) * cos(g) + cos(a) * sin(b) * sin(g), -cos(b) * sin(g)];
   var Y = [-sin(a) * cos(b), cos(a) * cos(b), sin(b)];
   var Z = [cos(a) * sin(g) + sin(a) * sin(b) * cos(g), sin(a) * sin(g) - cos(a) * sin(b) * cos(g), cos(b) * cos(g)];
@@ -547,7 +549,10 @@ function close() {
 }
 function open(btn) {
   if (box) return;
-  S = { lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: lastFix, ios: null, note: '', cam: '', name: '' };
+  var offset = +btn.dataset.off || 0;
+  /* اگر کالیبراسیون عوض شده، تنظیم قبلیِ ماه دیگر معتبر نیست (وگرنه دو بار حساب می‌شود) */
+  if (offset !== lastOffset) { lastFix = 0; lastOffset = offset; }
+  S = { offset: offset, lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: lastFix, ios: null, note: '', cam: '', name: '' };
   box = document.createElement('div'); box.id = 'skyhunt';
   box.innerHTML = '<video autoplay playsinline muted></video><canvas></canvas><div class="top"><select aria-label="هدف"></select><button data-s="close">بستن</button></div>' +
     '<div class="bottom"><p></p><button data-s="cam" hidden>تلاش دوباره برای دوربین</button><button data-s="setup">🌙 تنظیم دقیق با ماه و GPS (اختیاری)</button><button data-s="align" hidden>هدف را وسط دایره آورده‌ام (تنظیم قطب‌نما)</button></div>';
