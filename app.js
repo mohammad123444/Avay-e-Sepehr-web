@@ -350,8 +350,8 @@ screens.qibla = function () {
   var turn = function (a) { return ' transform="rotate(' + a + ' 130 130)"'; };
   for (var a = 0; a < 360; a += 5) marks += '<line class="tick' + (a % 30 ? '' : ' big') + '" x1="130" y1="17" x2="130" y2="' + (a % 30 ? 22 : 27) + '"' + turn(a) + '/>';
   for (var n = 30; n < 360; n += 30) if (n % 90) marks += '<text class="deg" x="130" y="38"' + turn(n) + '>' + fa(n) + '</text>';
-  [['ش', 0], ['ش', 90], ['ج', 180], ['غ', 270]].forEach(function (x) {
-    marks += '<text class="' + (x[1] ? 'card-dir' : 'card-dir north') + '" x="130" y="40"' + turn(x[1]) + '>' + x[0] + '</text>';
+  [['شمال', 130, 43], ['شرق', 213, 130], ['جنوب', 130, 217], ['غرب', 47, 130]].forEach(function (x, i) {
+    marks += '<text class="' + (i ? 'card-dir' : 'card-dir north') + '" x="' + x[1] + '" y="' + x[2] + '">' + x[0] + '</text>';
   });
   for (var k = 0; k < 8; k++) {
     var len = k % 2 ? 100 : 78, w = k % 2 ? 7 : 11;
@@ -436,7 +436,7 @@ screens.work = function () {
     (stages.length < 12 ? '<button type="button" class="pill gap" id="add-stage">＋ افزودن مرحله</button>' : '') +
     '<p class="soft gap">ساعتِ متفاوت برای روزهای هفته (خالی = ساعتِ مرحله)</p><div class="weekhours">' + WEEK.map(function (name, i) {
       var v = dayDraft ? dayDraft[i] : p.dayHours && p.dayHours[i] ? fa(p.dayHours[i]) : '';
-      return '<label>' + name + '<input id="wd' + i + '" inputmode="decimal" value="' + esc(v) + '"></label>';
+      return '<label>' + ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'][i] + '<input aria-label="' + name + '" placeholder="–" id="wd' + i + '" inputmode="decimal" value="' + esc(v) + '"></label>';
     }).join('') + '</div>' +
     '<label>شروعِ مرحلهٔ ۱ (برای انتخاب لمس کنید)<input id="from-date" readonly inputmode="none" value="' + (startText !== null ? esc(startText) : fa(s.jy + '/' + s.jm + '/' + s.jd)) + '"></label>' +
     '<label class="check"><input type="checkbox" id="thursday"' + (p.offWeekdays.indexOf(5) >= 0 ? ' checked' : '') + '>پنجشنبه‌ها تعطیل</label>' +
@@ -452,12 +452,18 @@ screens.more = function () {
   var theme = function (v, t) { return '<option value="' + v + '"' + (v === state.theme ? ' selected' : '') + '>' + t + '</option>'; };
   var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   var ios = /iP(hone|ad|od)/.test(navigator.userAgent);
-  return '<div class="card"><h2>فال حافظ</h2><p class="soft">نیت کنید و یک غزل بگیرید.</p><button class="main gap" id="fal">گرفتن فال</button></div>' +
-    '<div class="card"><h2>ظاهر</h2><label>پوسته<select id="theme">' + theme('auto', 'خودکار (مثل گوشی)') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select></label></div>' +
-    '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
-    (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
-      ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۹.۲</p>';
+  var row = function (tag, attrs, ic, title, sub, end) {
+    return '<' + tag + ' class="set" ' + attrs + '><i>' + ic + '</i><span><b>' + title + '</b><small>' + sub + '</small></span>' + (end || '<em>‹</em>') + '</' + tag + '>';
+  };
+  var group = function (name, body) { return '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>'; };
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۳.۹.۵</p></div></header>' +
+    group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
+    group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
+    group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
+      row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>')) +
+    (standalone ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
+      row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
+    '<p class="soft center gap">🔒 اطلاعات فقط روی همین گوشی می‌ماند.</p>';
 };
 
 function applyTheme() {

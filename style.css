@@ -223,7 +223,7 @@ nav button.on svg .f{opacity:.38}
 #compass .tick{stroke:#8d96cf;stroke-width:.8}
 #compass .tick.big{stroke:#f1d183;stroke-width:2}
 #compass text.deg{fill:#aab2e6;font-size:10px}
-#compass text.card-dir{fill:#fff;font-size:19px;font-weight:800}
+#compass text.card-dir{fill:#fff;font-size:15px;font-weight:800}
 #compass text.north{fill:#ff6b77}
 #compass .rose path{fill:#f1d183;opacity:.34}
 #compass .rose path.half{opacity:.14}
@@ -360,3 +360,23 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
 .hero.sky-day.grey{background:linear-gradient(180deg,#647f98,#7a8fa5 50%,#909eae)}
 .hero.sky-night.grey{background:linear-gradient(180deg,#14181f,#222933 60%,#2b323d)}
 .hero.sky-dawn.grey,.hero.sky-dusk.grey{background:linear-gradient(180deg,#46566c,#6d7482 55%,#9a8578)}
+
+/* صفحهٔ «بیشتر» */
+.set-head{display:flex;align-items:center;gap:14px;padding:8px 4px}
+.set-head img{width:58px;height:58px;border-radius:16px}
+.set-head h2,.set-head p{margin:0}
+.set-head p{color:var(--soft);font-size:13px}
+.set-title{margin:18px 8px 6px;font-size:13px;color:var(--soft)}
+.set-group{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+#view .set{display:flex;flex-direction:row;align-items:center;gap:12px;width:100%;min-height:66px;margin:0;padding:10px 14px;background:none;border:0;border-radius:0;box-shadow:none;color:inherit;font:inherit;text-align:start}
+#view .set+.set{border-top:1px solid var(--line)}
+.set i{flex:none;width:40px;height:40px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font-style:normal;font-size:19px;pointer-events:none}
+.set span{flex:1;display:flex;flex-direction:column;pointer-events:none}
+.set b{font-size:15px}
+.set small{color:var(--soft);font-size:12px}
+.set em{font-style:normal;font-size:22px;color:var(--soft);pointer-events:none}
+#view .set select{width:auto;flex:none;margin:0}
+/* ساعت روزهای هفته در یک ردیف */
+#view .weekhours{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+#view .weekhours label{min-width:0;margin:0;text-align:center}
+#view .weekhours input{width:100%;min-width:0;padding:8px 0;text-align:center}
