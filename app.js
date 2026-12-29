@@ -456,7 +456,7 @@ screens.more = function () {
     return '<' + tag + ' class="set" ' + attrs + '><i>' + ic + '</i><span><b>' + title + '</b><small>' + sub + '</small></span>' + (end || '<em>‹</em>') + '</' + tag + '>';
   };
   var group = function (name, body) { return '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>'; };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۳.۹.۹</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۴.۰.۲</p></div></header>' +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +

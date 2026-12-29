@@ -443,7 +443,7 @@ function target() { return S.bodies.filter(function (b) { return b.name === S.na
 
 function draw() {
   frame = requestAnimationFrame(draw);
-  if (Date.now() - S.at > 10000) sky();
+  if (Date.now() - S.at > 10000) { sky(); options(); }
   var W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   var long = video.videoWidth ? Math.max(video.videoWidth, video.videoHeight) * Math.max(W / video.videoWidth, H / video.videoHeight) : Math.max(W, H);
@@ -451,7 +451,7 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.font = '14px Vazirmatn, sans-serif'; ctx.textAlign = 'center';
   S.bodies.forEach(function (b) {
-    var z = dot(b.v, A[2]); if (z < .3 || b.v[2] < -.02) return;
+    var z = dot(b.v, A[2]); if (z < .3 || b.v[2] < -.02 || S.listed.indexOf(b.name) < 0) return;
     var x = cx + f * dot(b.v, A[0]) / z, y = cy - f * dot(b.v, A[1]) / z;
     ctx.fillStyle = b.name === S.name ? '#ffd54a' : '#fff';
     ctx.beginPath(); ctx.arc(x, y, Math.max(2, Math.min(9, 4.5 - b.mag)), 0, 7); ctx.fill();
@@ -462,7 +462,7 @@ function draw() {
   if (b) {
     var x = dot(b.v, A[0]), y = dot(b.v, A[1]), off = Math.acos(Math.max(-1, Math.min(1, dot(b.v, A[2])))) / D;
     if (b.v[2] < 0) say = b.name + ' الان زیر افق است.';
-    else if (off > 6) {
+    else if (off > (S.since ? 10 : 6)) {
       var k = Math.atan2(y, x);
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(-k); ctx.fillStyle = '#ffd54a';
       ctx.beginPath(); ctx.moveTo(78, 0); ctx.lineTo(54, -13); ctx.lineTo(54, 13); ctx.fill(); ctx.restore();
@@ -484,13 +484,29 @@ function draw() {
   }
   var el = box.querySelector('p'); if (el.textContent !== say + S.note + S.cam) el.textContent = say + S.note + S.cam;
 }
+/* اول خورشید و ماه، سپس پرنورترین‌ها و مشهورها؛ فقط آنچه همین حالا دیدنی است */
+function visible() {
+  var by = function (n) { return S.bodies.filter(function (b) { return b.name === n; })[0]; };
+  var up = function (b) { return b && b.v[2] > .09; };
+  var sun = by('خورشید'), day = sun && sun.v[2] > -.1; /* تا وقتی آسمان روشن است ستاره‌ای دیده نمی‌شود */
+  var first = (day ? [sun] : [sun, by('ماه')]).filter(up);
+  var rest = S.bodies.filter(function (b) {
+    if (!up(b) || b.name === 'خورشید' || b.name === 'ماه') return false;
+    if (day) return false;
+    return b.mag <= 3.5 || /قطبی/.test(b.name);
+  }).sort(function (a, b) { return a.mag - b.mag; });
+  var top = rest.slice(0, 40), pole = rest.filter(function (b) { return /قطبی/.test(b.name); })[0];
+  if (pole && top.indexOf(pole) < 0) top.push(pole);
+  return first.concat(top);
+}
 function options() {
-  var done = caught();
-  var up = S.bodies.filter(function (b) { return b.v[2] > .09; }).sort(function (a, b) { return a.mag - b.mag; });
-  if (!S.name && up.length) S.name = (up[0].name === 'خورشید' && up[1] ? up[1] : up[0]).name;
+  var done = caught(), list = visible(), names = list.map(function (b) { return b.name; });
+  S.listed = names;
+  if (names.indexOf(S.name) < 0) { S.name = names[0] === 'خورشید' && names[1] ? names[1] : names[0] || ''; S.since = 0; }
   var sel = box.querySelector('select');
-  sel.innerHTML = up.map(function (b) { return '<option value="' + b.name + '">' + (done.indexOf(b.name) < 0 ? '' : '✓ ') + b.name + '</option>'; }).join('');
-  sel.value = S.name;
+  var html = list.map(function (b) { return '<option value="' + b.name + '">' + (done.indexOf(b.name) < 0 ? '' : '✓ ') + b.name + '</option>'; }).join('') || '<option value="">اکنون چیزی دیدنی نیست</option>';
+  /* فقط وقتی فهرست عوض شده از نو ساخته می‌شود تا هنگام انتخاب نپرد */
+  if (html !== S.html) { sel.innerHTML = S.html = html; sel.value = S.name; }
 }
 function onTurn(e) {
   if (e.alpha === null) return;
@@ -501,7 +517,8 @@ function onTurn(e) {
     a += S.ios;
   } else if (!e.absolute) return;
   S.note = '';
-  S.sensor = [a, e.beta, e.gamma];
+  var now = [a, e.beta, e.gamma], old = S.sensor;
+  S.sensor = !old ? now : now.map(function (v, i) { var d = ((v - old[i]) % 360 + 540) % 360 - 180; return Math.abs(d) > 90 ? v : old[i] + d * .15; });
 }
 var EVENTS = ['deviceorientationabsolute', 'deviceorientation'];
 /* خطای دوربین جدا نگه داشته می‌شود تا پیام قطب‌نما آن را پاک نکند */
