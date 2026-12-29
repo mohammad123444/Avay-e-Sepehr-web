@@ -405,3 +405,19 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
 }
 #alarmbox{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(8,10,35,.6);padding:20px}
 #alarmbox>div{background:var(--card);color:var(--text);border-radius:22px;padding:20px;width:100%;max-width:380px;max-height:80vh;overflow:auto;text-align:center}
+
+/* نسخهٔ حرفه‌ای رایانه: اوقات و قبله دو ستونی */
+@media (min-width:900px) and (min-height:520px){
+  body[data-page=prayer] #view{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start;align-content:start;max-width:1280px;margin-inline:auto}
+  body[data-page=prayer] #view>*{max-width:none;width:100%;box-sizing:border-box;min-width:0}
+  body[data-page=prayer] #view>:first-child{grid-column:1/-1}
+  body[data-page=qibla] #view>*{max-width:1000px}
+  body[data-page=qibla] #view>.card.center{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px;align-content:start}
+  body[data-page=qibla] #view>.card.center>*{grid-column:2;min-width:0}
+  body[data-page=qibla] #view>.card.center>h2{grid-column:1/-1}
+  body[data-page=qibla] #view>.card.center>#compass{grid-column:1;grid-row:2/span 8;width:100%;max-width:400px;align-self:start}
+  nav button{justify-content:center}
+  button:hover{filter:brightness(1.06);cursor:pointer}
+  button:disabled:hover{filter:none;cursor:default}
+}
+button:focus-visible{outline:2px solid var(--goldt);outline-offset:2px}

@@ -553,7 +553,8 @@ screens.more = function () {
     return '<' + tag + ' class="set" ' + attrs + '><i>' + ic + '</i><span><b>' + title + '</b><small>' + sub + '</small></span>' + (end || '<em>‹</em>') + '</' + tag + '>';
   };
   var group = function (name, body) { return '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>'; };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۴.۰.۴</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۴.۲.۰</p></div></header>' +
+    (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
@@ -849,6 +850,21 @@ function outlookCalendar(button) {
     '&startdt=' + start.toISOString() + '&enddt=' + new Date(start.getTime() + 900000).toISOString(), '_blank', 'noopener');
 }
 
+/* فقط فایل‌های ذخیره‌شدهٔ برنامه تازه می‌شوند؛ اول مطمئن می‌شویم سرور در دسترس است تا برنامه بی‌فایل نماند */
+function forceUpdate() {
+  toast('در حال دریافت آخرین نسخه…');
+  fetch('sw.js?check=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('offline');
+    var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistration().then(function (g) { return g && g.unregister(); }) : Promise.resolve();
+    var files = window.caches ? caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return /^avaye-\d/.test(k); }).map(function (k) { return caches.delete(k); }));
+    }) : null;
+    return Promise.all([sw, files]).then(function () {
+      return Promise.all(['./', 'index.html', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
+    }).then(function () { location.reload(); });
+  }).catch(function () { toast('اتصال برقرار نشد؛ بعداً دوباره امتحان کنید.'); });
+}
+
 function exportFile() {
   var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
   var link = document.createElement('a');
@@ -1069,6 +1085,7 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.calgo) calMeasure();
   else if (b.dataset.calreset) { calib()[calib().mode === 1 ? 'sun' : 'manual'] = 0; save(); heading = null; calMsg = 'تصحیح حذف شد'; drawCal(); }
   else if (b.id === 'export') exportFile();
+  else if (b.id === 'update') forceUpdate();
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
   else if (b.dataset.gcal) googleCalendar(b);
