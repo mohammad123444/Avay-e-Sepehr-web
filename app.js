@@ -62,6 +62,11 @@ function monthGrid(withWork) {
     var jdn = start + d, w = withWork ? C.workDay(state.plan, jdn, holiday) : null;
     var cls = 'day' + (C.weekday(jdn) === 6 || holiday(jdn) ? ' off' : '') + (jdn === now ? ' today' : jdn < now ? ' past' : '') + (jdn === selected ? ' sel' : '') +
       (w && w.work ? ' work' : '') + (w && w.leave ? ' leave' : '');
+    /* در تقویم کاری فقط روزی که کارکرد دارد قاب پررنگ می‌گیرد */
+    if (withWork) {
+      var log = state.plan.logs[jdn];
+      if (!(log != null ? log > 0 : jdn <= now && w && w.work && w.hours > 0)) cls += ' nowork';
+    }
     var sub = !withWork ? fa(C.d2g(jdn).gd) : !w ? '' : w.work ? SHORT[w.shift] : w.leave ? LEAVE[w.leave] || '' : '';
     var dot = !withWork && notesOf(jdn).some(function (n) { return !n.done; }) ? '<i></i>' : '';
     html += '<button class="' + cls + '" data-day="' + jdn + '"' + (jdn === now ? ' style="--p:' + dayPart() + '"' : '') + '>' + dot + '<b>' + fa(d + 1) + '</b><small' + (withWork ? '' : ' class="g"') + '>' + (sub || '&nbsp;') + '</small></button>';
@@ -358,7 +363,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۱</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۳</p>';
 };
 
 function applyTheme() {
