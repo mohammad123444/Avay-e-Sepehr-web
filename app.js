@@ -110,20 +110,74 @@ function skyName() {
   if (h < t.sunset - 1) return 'day';
   return 'dusk';
 }
-/* خورشید در روز، و شب ماه به شکلِ تقریبیِ همان روزِ قمری */
-function orb(sky, jdn) {
-  if (sky === 'day') return '<svg class="orb" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="#ffe9a0" opacity=".25"/><circle cx="30" cy="30" r="17" fill="#ffe389"/></svg>';
-  var age = (C.hijri(jdn).hd - 1) / 29.5, k = Math.cos(2 * Math.PI * age), wax = age < 0.5, r = 24;
-  var lit = 'M30 6 A' + r + ' ' + r + ' 0 0 ' + (wax ? 1 : 0) + ' 30 54 A' + (Math.abs(k) * r).toFixed(1) + ' ' + r + ' 0 0 ' + ((k > 0) === wax ? 0 : 1) + ' 30 6';
-  return '<svg class="orb" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="#fff" opacity=".13"/><path d="' + lit + '" fill="#f6edd0"/></svg>';
+/* همان لایه‌ها و رنگ‌های drawSun و cloudSprite در نسخهٔ اندروید */
+function sunArt(high) {
+  var mixC = function (a, b, t) { return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(',') + ')'; };
+  var warm = mixC([255, 122, 43], [255, 231, 160], high), core = mixC([255, 162, 74], [255, 253, 242], Math.min(1, high * 1.5));
+  var grad = function (id, list) { return '<radialGradient id="' + id + '">' + list.map(function (x) { return '<stop offset="' + x[0] + '" stop-color="' + x[1] + '" stop-opacity="' + x[2] + '"/>'; }).join('') + '</radialGradient>'; };
+  var rays = '', i, pt = function (a) { return (30 + 130 * Math.cos(a)).toFixed(1) + ' ' + (30 + 130 * Math.sin(a)).toFixed(1); };
+  for (i = 0; i < 10; i++) { var a = i * Math.PI / 5, h = i % 2 ? 0.04 : 0.07; rays += 'M30 30L' + pt(a - h) + 'L' + pt(a + h) + 'Z'; }
+  var r = 17 - 4 * high;
+  return '<svg class="orb sun" viewBox="0 0 60 60"><defs>' +
+    grad('s-halo', [[0, warm, 0.55], [0.12, warm, 0.38], [0.3, warm, 0.17], [0.55, warm, 0.06], [1, warm, 0]]) +
+    '<radialGradient id="s-ray" gradientUnits="userSpaceOnUse" cx="30" cy="30" r="130"><stop offset="0" stop-color="' + warm + '" stop-opacity=".12"/><stop offset=".6" stop-color="' + warm + '" stop-opacity=".04"/><stop offset="1" stop-color="' + warm + '" stop-opacity="0"/></radialGradient>' +
+    grad('s-glow', [[0, core, 0.95], [0.28, core, 0.6], [0.6, warm, 0.18], [1, warm, 0]]) +
+    grad('s-disk', [[0, '#fff', 1], [0.7, core, 1], [0.9, warm, 0.9], [1, warm, 0]]) + '</defs>' +
+    '<circle cx="30" cy="30" r="125" fill="url(#s-halo)"/><path d="' + rays + '" fill="url(#s-ray)"/><circle cx="30" cy="30" r="' + (r * 3.2) + '" fill="url(#s-glow)"/><circle cx="30" cy="30" r="' + (r * 1.12) + '" fill="url(#s-disk)"/></svg>';
+}
+/* عکسِ واقعیِ ماه (از نسخهٔ اصلی) با هلالِ همان روز */
+function moonArt(jdn) {
+  var phase = (C.hijri(jdn).hd - 1) / 29.5, k = Math.cos(2 * Math.PI * phase), wax = phase < 0.5, lit = (1 - k) / 2;
+  var path = 'M30 8 A22 22 0 0 ' + (wax ? 1 : 0) + ' 30 52 A' + (Math.abs(k) * 22).toFixed(1) + ' 22 0 0 ' + ((k > 0) === wax ? 0 : 1) + ' 30 8';
+  var photo = '<image href="moon.webp" x="8" y="8" width="44" height="44"';
+  return '<svg class="orb moon" viewBox="0 0 60 60"><defs><radialGradient id="m-halo"><stop offset=".25" stop-color="#dde8ff" stop-opacity="' + (0.08 + 0.3 * lit).toFixed(2) + '"/><stop offset="1" stop-color="#dde8ff" stop-opacity="0"/></radialGradient>' +
+    '<filter id="m-light" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="gamma" amplitude="1.15" exponent=".55"/><feFuncG type="gamma" amplitude="1.14" exponent=".55"/><feFuncB type="gamma" amplitude="1.1" exponent=".55"/></feComponentTransfer></filter>' +
+    '<filter id="m-soft"><feGaussianBlur stdDeviation=".7"/></filter><mask id="m-lit"><path d="' + path + '" fill="#fff" filter="url(#m-soft)"/></mask></defs>' +
+    '<circle cx="30" cy="30" r="70" fill="url(#m-halo)"/>' + photo + ' opacity=".16"/><g mask="url(#m-lit)">' + photo + ' filter="url(#m-light)"/></g></svg>';
+}
+var clouds_ = {};
+function cloudArt(i, dull) {
+  var key = i + (dull ? 'd' : '');
+  if (clouds_[key]) return clouds_[key];
+  var flat = i === 2, W = 512, H = 200, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  var g = c.getContext && c.getContext('2d');
+  if (!g) return '';
+  var seed = 11 + i * 13, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var n = flat ? 12 : 17, blobs = [], j, base = H * 0.74;
+  for (j = 0; j < n; j++) {
+    var u = (j + rnd() * 0.7) / n, hump = Math.sin(Math.PI * u);
+    var r = flat ? H * (0.15 + 0.08 * hump * rnd()) : H * (0.12 + 0.24 * hump * (0.65 + 0.35 * rnd()));
+    blobs.push([W * (0.1 + 0.8 * u), base - r * (flat ? 0.5 : 0.45 + 0.75 * hump * rnd()), r]);
+  }
+  if (!flat) for (j = 0; j < 5; j++) { var b = blobs[1 + Math.floor(rnd() * (n - 2))]; blobs.push([b[0] + (rnd() - 0.5) * b[2] * 1.2, b[1] - b[2] * (0.55 + 0.3 * rnd()), b[2] * (0.45 + 0.25 * rnd())]); }
+  var blob = function (x, y, r, rgb, a) {
+    g.save(); g.translate(x, y); g.scale(flat ? 2.3 : 1, 1);
+    var p = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    p.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); p.addColorStop(0.55, 'rgba(' + rgb + ',' + a * 0.7 + ')'); p.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = p; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
+  };
+  blobs.forEach(function (b) { blob(b[0], b[1] + b[2] * 0.12, b[2] * 1.05, dull ? '104,116,134' : '154,166,182', 0.85); });
+  blobs.forEach(function (b) { blob(b[0], b[1] - b[2] * 0.14, b[2] * 0.8, dull ? '190,198,210' : '255,255,255', 0.95); });
+  g.globalCompositeOperation = 'destination-in';
+  [[0, H, [[0, 1], [0.72, 1], [0.86, 0]]], [W, 0, [[0, 0], [0.08, 1], [0.92, 1], [1, 0]]]].forEach(function (f) {
+    var p = g.createLinearGradient(0, 0, f[0], f[1]);
+    f[2].forEach(function (s) { p.addColorStop(s[0], 'rgba(0,0,0,' + s[1] + ')'); });
+    g.fillStyle = p; g.fillRect(0, 0, W, H);
+  });
+  return (clouds_[key] = c.toDataURL());
 }
 /* آسمانِ سربرگ مثل نسخهٔ اصلی: خورشید و ماه از راست وارد و از چپ خارج می‌شوند و هوا دیده می‌شود */
 function orbits() {
   var now = cityNow(), t = timesOf(now.jdn), out = { sun: null, moon: null };
   if (!t) return out;
+  var lat = state.city[1], g = C.d2g(now.jdn), decl = 23.44 * Math.sin(2 * Math.PI * (g.gm * 30.4 + g.gd - 111) / 365);
   var at = function (k) { return 'left:calc(' + (88 - 76 * k).toFixed(1) + '% - 21px);top:' + (58 - 50 * Math.sin(Math.PI * k)).toFixed(0) + 'px'; };
   var k = (now.h - t.sunrise) / (t.sunset - t.sunrise);
-  if (k >= 0 && k <= 1) out.sun = at(k);
+  if (k >= 0 && k <= 1) {
+    out.sun = at(k);
+    out.high = Math.min(1, Math.sin(Math.PI * k) * (90 - Math.abs(lat - decl)) / 45);
+  }
   /* طلوعِ ماه تقریبی است: ماهِ نو همراه خورشید، و هر شب حدود ۵۰ دقیقه دیرتر */
   var age = (C.hijri(now.jdn).hd - 1) / 29.5, m = C.fmod(now.h - t.sunrise - age * 24, 24) / 12;
   if (m <= 1) out.moon = at(m);
@@ -133,9 +187,9 @@ function scene(code) {
   var o = orbits(), html = '', i;
   var wet = code !== null && code >= 51, snow = wet && ((code >= 71 && code <= 77) || code === 85 || code === 86);
   var clouds = code === null || code === 0 ? 0 : code === 1 ? 1 : code === 2 ? 2 : 4;
-  if (o.moon) html += orb('night', today()).replace('class="orb"', 'class="orb moon" style="' + o.moon + '"');
-  if (o.sun) html += orb('day', today()).replace('class="orb"', 'class="orb sun" style="' + o.sun + '"');
-  for (i = 0; i < clouds; i++) html += '<div class="cloud" style="top:' + (6 + i * 34) + 'px;animation-duration:' + (50 + i * 13) + 's;animation-delay:-' + (i * 19 + 12) + 's"><i></i></div>';
+  if (o.moon) html += moonArt(today()).replace('<svg ', '<svg style="' + o.moon + '" ');
+  if (o.sun) html += sunArt(o.high).replace('<svg ', '<svg style="' + o.sun + '" ');
+  for (i = 0; i < clouds; i++) html += '<div class="cloud" style="top:' + [-6, 58, 24, 100][i] + 'px;animation-duration:' + (90 + i * 23) + 's;animation-delay:-' + [48, 92, 22, 118][i] + 's"><img alt="" src="' + cloudArt(i, code >= 3) + '" style="width:' + [230, 180, 270, 200][i] + 'px;opacity:' + [0.95, 0.75, 0.85, 0.7][i] + '"></div>';
   if (wet) for (i = 0; i < (snow ? 18 : 24); i++) html += '<b class="' + (snow ? 'flake' : 'drop') + '" style="left:' + (i * 37 % 100) + '%;animation-delay:-' + (i * 0.23).toFixed(2) + 's;animation-duration:' + (snow ? 4 + i % 4 : 0.8 + (i % 4) / 10) + 's"></b>';
   return '<div class="fx" aria-hidden="true">' + html + '</div>';
 }
@@ -403,7 +457,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۹</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۹.۱</p>';
 };
 
 function applyTheme() {

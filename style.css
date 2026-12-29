@@ -315,11 +315,10 @@ label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .hero.grey.sky-night{background:linear-gradient(165deg,#10141f,#272e42 60%,#3b4358)}
 .hero.grey::after{display:none}
 .hero>.fx{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;direction:ltr}
-.hero .fx .orb{position:absolute;width:42px;height:42px}
+.hero .fx .orb{position:absolute;width:42px;height:42px;overflow:visible}
 .hero.grey .fx .orb{opacity:.35}
 .fx .cloud{position:absolute;left:0;width:100%;animation:drift linear infinite}
-.fx .cloud i{display:block;width:86px;height:28px;border-radius:30px;background:#fff;opacity:.3;position:relative}
-.fx .cloud i::after{content:"";position:absolute;left:18px;top:-15px;width:42px;height:42px;border-radius:50%;background:inherit}
+.fx .cloud img{display:block;height:auto}
 @keyframes drift{from{transform:translateX(100%)}to{transform:translateX(-30%)}}
 .fx .drop,.fx .flake{position:absolute;top:-14px;animation:fall linear infinite}
 .fx .drop{width:1.5px;height:12px;background:#cfe6ff;opacity:.65}
@@ -351,3 +350,13 @@ label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .wx-day summary em{font-style:normal;font-size:20px}
 .wx-day summary small{display:block;font-size:12px;color:var(--soft)}
 nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
+
+.sky-night .fx .cloud{opacity:.4}
+
+/* رنگِ آسمان مثل نسخهٔ اصلی */
+.hero.sky-day{background:linear-gradient(180deg,#3a78b0,#4a89bf 40%,#639dca 75%,#76abd3)}
+.hero.sky-night{background:linear-gradient(180deg,#000,#05070b 30%,#0b0f16 55%,#11161f 75%,#1b2534)}
+.hero.sky-dawn,.hero.sky-dusk{background:linear-gradient(180deg,#2c4f80 0%,#5a7ba6 35%,#a98a86 68%,#d99a68 85%,#f2a55b)}
+.hero.sky-day.grey{background:linear-gradient(180deg,#647f98,#7a8fa5 50%,#909eae)}
+.hero.sky-night.grey{background:linear-gradient(180deg,#14181f,#222933 60%,#2b323d)}
+.hero.sky-dawn.grey,.hero.sky-dusk.grey{background:linear-gradient(180deg,#46566c,#6d7482 55%,#9a8578)}
