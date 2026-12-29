@@ -1,0 +1,193 @@
+/* آب‌وهوا: همان منبع و همان روشِ ترکیبِ WeatherData.kt در نسخهٔ اندروید (Open-Meteo، سه مدل). */
+(function (root) {
+'use strict';
+var STORE = 'avaye-weather', FRESH = 30 * 60000;
+var W = { ecmwf_ifs025: 0.5, icon_seamless: 0.3, gfs_seamless: 0.2 }, MODELS = Object.keys(W);
+var WEEK = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
+var TEXT = { 0: 'آسمان صاف', 1: 'تقریباً صاف', 2: 'نیمه‌ابری', 3: 'ابری', 45: 'مه', 48: 'مه یخ‌زده', 51: 'نم‌نم باران ضعیف', 53: 'نم‌نم باران', 55: 'نم‌نم باران شدید', 56: 'نم‌نم باران یخ‌زده', 57: 'نم‌نم باران یخ‌زده',
+  61: 'باران ضعیف', 63: 'باران', 65: 'باران شدید', 66: 'باران یخ‌زده', 67: 'باران یخ‌زده', 71: 'برف ضعیف', 73: 'برف', 75: 'برف شدید', 77: 'دانه‌های برف', 80: 'رگبار ضعیف', 81: 'رگبار', 82: 'رگبار شدید', 85: 'رگبار برف', 86: 'رگبار برف شدید', 95: 'رعد و برق', 96: 'رعد و برق با تگرگ', 97: 'رعد و برق شدید', 99: 'رعد و برق با تگرگ' };
+function emoji(c, day) {
+  if (c === 0) return day ? '☀️' : '🌙';
+  if (c === 1) return day ? '🌤️' : '🌙';
+  if (c === 2) return day ? '⛅' : '☁️';
+  if (c === 3) return '☁️';
+  if (c === 45 || c === 48) return '🌫️';
+  if (c <= 57) return '🌦️';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return '❄️';
+  return c >= 95 ? '⛈️' : '🌧️';
+}
+
+function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+function mode(codes) {
+  var n = {}, best = codes[0];
+  codes.forEach(function (c) { n[c] = (n[c] || 0) + 1; });
+  codes.forEach(function (c) { if (n[c] > n[best]) best = c; });
+  return best;
+}
+/* باران و برف فقط وقتی بیشترِ مدل‌ها ببینند */
+function skyCode(codes) {
+  var wet = codes.filter(function (c) { return c >= 51; });
+  return mode(wet.length * 2 > codes.length ? wet : codes.filter(function (c) { return c < 51; }));
+}
+function blend(pairs) {
+  var s = 0, w = 0;
+  pairs.forEach(function (p) { s += W[p[0]] * p[1]; w += W[p[0]]; });
+  return s / w;
+}
+function consensus(sec, current) {
+  var out = {}, bases = {};
+  Object.keys(sec).forEach(function (k) {
+    var m = MODELS.filter(function (x) { return k.slice(-x.length - 1) === '_' + x; })[0];
+    if (m) bases[k.slice(0, -m.length - 1)] = true; else out[k] = sec[k];
+  });
+  Object.keys(bases).forEach(function (base) {
+    var have = MODELS.filter(function (m) { return sec[base + '_' + m] !== undefined; });
+    function join(get) {
+      var pairs = [];
+      have.forEach(function (m) { var v = get(sec[base + '_' + m]); if (num(v) !== null) pairs.push([m, v]); });
+      if (!pairs.length) return null;
+      var vals = pairs.map(function (p) { return p[1]; });
+      return base === 'weather_code' ? (current ? mode(vals) : skyCode(vals)) : blend(pairs);
+    }
+    var first = sec[base + '_' + have[0]];
+    if (Array.isArray(first)) {
+      out[base] = typeof first.filter(function (v) { return v !== null; })[0] === 'string' ? first : first.map(function (_, i) { return join(function (a) { return a[i]; }); });
+    } else out[base] = typeof first === 'string' ? first : join(function (v) { return v; });
+  });
+  return out;
+}
+/* کدِ صاف تا ابری با پوشش ابر سنجیده می‌شود */
+function byCloud(code, cloud) {
+  if (code > 3 || cloud === null) return code;
+  return cloud <= 12 ? 0 : cloud <= 37 ? 1 : cloud <= 87 ? 2 : 3;
+}
+function realCode(code, mm, chance) {
+  return [51, 53, 61, 80].indexOf(code) >= 0 && mm !== null && mm < 0.2 && (chance === null || chance < 40) ? 3 : code;
+}
+
+function parse(raw, air) {
+  var c = consensus(raw.current, true), h = consensus(raw.hourly), d = consensus(raw.daily);
+  if (num(c.temperature_2m) === null) throw new Error('no temperature');
+  var start = Math.max(0, h.time.indexOf(String(c.time).slice(0, 13) + ':00'));
+  var clouds = {};
+  h.time.forEach(function (t, i) {
+    var hr = +t.slice(11, 13), v = num(h.cloud_cover[i]);
+    if (hr >= 6 && hr <= 18 && v !== null) (clouds[t.slice(0, 10)] = clouds[t.slice(0, 10)] || []).push(v);
+  });
+  var mean = function (a) { return a ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };
+  var a = air && air.current;
+  return {
+    offset: raw.utc_offset_seconds || 0,
+    now: { temp: c.temperature_2m, feels: num(c.apparent_temperature), humidity: num(c.relative_humidity_2m), wind: num(c.wind_speed_10m), dir: num(c.wind_direction_10m), gust: num(c.wind_gusts_10m),
+      pressure: num(c.pressure_msl), cloud: num(c.cloud_cover), dew: num(c.dew_point_2m), code: byCloud(num(c.weather_code) || 0, num(c.cloud_cover)), day: c.is_day !== 0 && c.is_day !== null,
+      uv: num(h.uv_index[start]), visibility: num(h.visibility[start]) },
+    hours: h.time.map(function (t, i) {
+      var p = num(h.precipitation_probability[i]);
+      return { t: t, temp: num(h.temperature_2m[i]), rain: p, code: byCloud(realCode(num(h.weather_code[i]) || 0, num(h.precipitation[i]), p), num(h.cloud_cover[i])), day: h.is_day[i] > 0.5 };
+    }).slice(start).filter(function (x) { return x.temp !== null; }),
+    days: d.time.map(function (date, i) {
+      return { date: date, code: byCloud(num(d.weather_code[i]) || 0, mean(clouds[date])), max: num(d.temperature_2m_max[i]), min: num(d.temperature_2m_min[i]), sunrise: d.sunrise[i], sunset: d.sunset[i],
+        uv: num(d.uv_index_max[i]), mm: num(d.precipitation_sum[i]), rain: num(d.precipitation_probability_max[i]), wind: num(d.wind_speed_10m_max[i]) };
+    }).filter(function (x) { return x.max !== null && x.min !== null; }),
+    air: a && num(a.us_aqi) !== null ? { aqi: Math.round(a.us_aqi), pm25: num(a.pm2_5), pm10: num(a.pm10) } : null
+  };
+}
+
+var fa = function (v) { return String(v).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }).replace('.', '٫'); };
+var whole = function (v) { return fa(Math.round(v)); };
+var deg = function (v) { var r = Math.round(v); return '<bdi dir="ltr">' + (r < 0 ? '−' : '') + fa(Math.abs(r)) + '°</bdi>'; };
+var hhmm = function (s) { return s ? fa(s.slice(11, 16)) : '—'; };
+var uvLevel = function (v) { return v < 3 ? 'کم' : v < 6 ? 'متوسط' : v < 8 ? 'زیاد' : v < 11 ? 'بسیار زیاد' : 'خطرناک'; };
+var AQI = [[50, 'پاک', '#3fb950'], [100, 'قابل قبول', '#e3b341'], [150, 'ناسالم برای گروه‌های حساس', '#f0883e'], [200, 'ناسالم', '#f85149'], [300, 'بسیار ناسالم', '#a371f7'], [1e9, 'خطرناک', '#8b1a2b']];
+var DIRS = ['شمال', 'شمال شرقی', 'شرق', 'جنوب شرقی', 'جنوب', 'جنوب غربی', 'غرب', 'شمال غربی'];
+
+function strip(hours, nowFirst) {
+  return '<div class="wx-hours">' + hours.map(function (h, i) {
+    return '<div><small>' + (nowFirst && !i ? 'اکنون' : fa(h.t.slice(11, 13))) + '</small><span>' + emoji(h.code, h.day) + '</span><b>' + deg(h.temp) + '</b><i>' + (h.rain >= 20 ? whole(h.rain) + '٪' : '&nbsp;') + '</i></div>';
+  }).join('') + '</div>';
+}
+function view(r, at) {
+  var local = new Date(Date.now() + r.offset * 1000).toISOString(), date = local.slice(0, 10), hour = local.slice(0, 13);
+  var days = r.days.filter(function (d) { return d.date >= date; }), hours = r.hours.filter(function (h) { return h.t.slice(0, 13) >= hour; });
+  var n = r.now, today = days[0], old = Date.now() - at > 3 * 3600000, tiles = [];
+  if (!today) return '<div class="card"><p class="red">اطلاعات ذخیره‌شده قدیمی است؛ به اینترنت وصل شوید.</p><button class="main gap" data-wx="refresh">تلاش دوباره</button></div>';
+  var tile = function (icon, title, val, sub) { tiles.push('<div><small>' + icon + ' ' + title + '</small><b>' + val + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</div>'); };
+  if (n.humidity !== null) tile('💧', 'رطوبت', whole(n.humidity) + '٪', n.dew !== null ? 'نقطهٔ شبنم ' + deg(n.dew) : '');
+  if (n.wind !== null) tile('💨', 'باد', whole(n.wind) + ' <u>km/h</u>', [n.dir !== null ? 'از ' + DIRS[Math.round(n.dir / 45) % 8] : '', n.gust !== null ? 'تندباد ' + whole(n.gust) : ''].filter(Boolean).join(' · '));
+  if (n.pressure !== null) tile('🧭', 'فشار هوا', whole(n.pressure) + ' <u>hPa</u>');
+  if (n.uv !== null) tile('🕶️', 'فرابنفش', whole(n.uv) + ' <u>' + uvLevel(n.uv) + '</u>', today.uv !== null ? 'بیشینهٔ امروز ' + whole(today.uv) : '');
+  if (n.visibility !== null) tile('👁️', 'دید افقی', n.visibility >= 1000 ? whole(n.visibility / 1000) + ' <u>کیلومتر</u>' : whole(n.visibility) + ' <u>متر</u>');
+  if (n.cloud !== null) tile('☁️', 'پوشش ابر', whole(n.cloud) + '٪');
+  if (today.mm !== null) tile('🌧️', 'بارش امروز', fa(today.mm.toFixed(1)) + ' <u>میلی‌متر</u>', today.rain !== null ? 'احتمال ' + whole(today.rain) + '٪' : '');
+  var level = r.air && AQI.filter(function (x) { return r.air.aqi <= x[0]; })[0];
+  return (old ? '<div class="card"><p class="red">این اطلاعات قدیمی است؛ به اینترنت وصل شوید.</p></div>' : '') +
+    '<section class="card wx-now"><span>' + emoji(n.code, n.day) + '</span><b>' + deg(n.temp) + '</b><p>' + (TEXT[n.code] || 'نامشخص') + '</p><p class="soft">' + (n.feels !== null ? 'احساس واقعی ' + deg(n.feels) + ' · ' : '') + 'بیشینه ' + deg(today.max) + ' · کمینه ' + deg(today.min) + '</p></section>' +
+    '<div class="card"><h2>پیش‌بینی ساعتی</h2>' + strip(hours.slice(0, 24), true) + '</div>' +
+    '<div class="card"><h2>جزئیات هوا</h2><div class="wx-tiles">' + tiles.join('') + '</div></div>' +
+    (r.air ? '<div class="card"><h2>کیفیت هوا (AQI)</h2><p><b class="wx-aqi" style="background:' + level[2] + '">' + fa(r.air.aqi) + '</b> ' + level[1] + '</p><p class="soft">' + [r.air.pm25 !== null ? 'PM2.5: ' + whole(r.air.pm25) : '', r.air.pm10 !== null ? 'PM10: ' + whole(r.air.pm10) : ''].filter(Boolean).join(' · ') + ' میکروگرم بر مترمکعب</p></div>' : '') +
+    '<div class="card"><h2>طلوع و غروب</h2><div class="row"><span>🌅 ' + hhmm(today.sunrise) + '</span><span>🌇 ' + hhmm(today.sunset) + '</span></div></div>' +
+    '<div class="card"><h2>پیش‌بینی ' + fa(days.length) + ' روز آینده</h2>' + days.map(function (d, i) {
+      var p = d.date.split('-'), dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+      var label = i === 0 ? 'امروز' : i === 1 ? 'فردا' : WEEK[dt.getUTCDay()];
+      var own = r.hours.filter(function (h) { return h.t.slice(0, 10) === d.date && h.t.slice(0, 13) >= hour; });
+      return '<details class="wx-day"><summary><span>' + label + '<small>' + dt.toLocaleDateString('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'UTC' }) + '</small></span><em>' + emoji(d.code, true) + '</em><i>' + (d.rain >= 20 ? whole(d.rain) + '٪' : '') + '</i><b>' + deg(d.max) + '</b><span class="soft">' + deg(d.min) + '</span></summary>' +
+        '<p class="soft">' + (TEXT[d.code] || '') + (d.wind !== null ? ' · باد تا ' + whole(d.wind) + ' km/h' : '') + ' · طلوع ' + hhmm(d.sunrise) + ' · غروب ' + hhmm(d.sunset) + '</p>' + (own.length ? strip(own) : '') + '</details>';
+    }).join('') + '</div>';
+}
+
+function address(lat, lon) {
+  var at = '?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) + '&timezone=auto';
+  return ['https://api.open-meteo.com/v1/forecast' + at +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m' +
+    '&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,is_day,uv_index,visibility,cloud_cover' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max' +
+    '&forecast_days=10&models=' + MODELS.join(','), 'https://air-quality-api.open-meteo.com/v1/air-quality' + at + '&current=us_aqi,pm2_5,pm10'];
+}
+var memory = {}, busy = {}, failed = {}, current = null;
+function stored() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
+function keep(key, data) {
+  memory[key] = data;
+  var all = stored();
+  all[key] = data;
+  Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; }).slice(4).forEach(function (k) { delete all[k]; });
+  try { localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) { /* حافظه پر است؛ فقط همین‌بار نشان داده می‌شود */ }
+}
+function draw() {
+  var box = document.getElementById('wx');
+  if (!box || !current) return;
+  var key = current.key, data = memory[key] || stored()[key];
+  var open = [].map.call(box.querySelectorAll('details'), function (d) { return d.open; });
+  var note = busy[key] ? 'در حال دریافت آب‌وهوا…' : failed[key] ? (data ? 'به‌روزرسانی انجام نشد؛ آخرین اطلاعات ذخیره‌شده نمایش داده می‌شود.' : 'دریافت آب‌وهوا ممکن نشد. اینترنت را بررسی کنید.') : '';
+  box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data ? view(data.report, data.at) : '') +
+    (busy[key] ? '' : '<button class="main" data-wx="refresh">به‌روزرسانی</button>') +
+    '<p class="soft center gap">' + (data ? 'آخرین دریافت: ' + new Date(data.at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) + '<br>' : '') + 'داده: Open-Meteo.com (CC BY 4.0) · برآورد مدل هواشناسی</p>';
+  box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; });
+}
+function get(url) {
+  var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
+  return fetch(url, { signal: stop.signal }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).finally(function () { clearTimeout(timer); });
+}
+/* پس از هر بار ساخت صفحه صدا زده می‌شود */
+function show(city, force) {
+  var key = city[1].toFixed(4) + ',' + city[2].toFixed(4);
+  current = { key: key, city: city };
+  var data = memory[key] || stored()[key];
+  /* پس از خطا تا یک دقیقه خودکار دوباره نمی‌پرسد */
+  var wait = failed[key] && Date.now() - failed[key] < 60000;
+  if (!busy[key] && (force || (!wait && (!data || Date.now() - data.at > FRESH)))) {
+    busy[key] = true;
+    delete failed[key];
+    var urls = address(city[1], city[2]);
+    Promise.all([get(urls[0]), get(urls[1]).catch(function () { return null; })])
+      .then(function (a) { keep(key, { at: Date.now(), report: parse(a[0], a[1]) }); })
+      .catch(function () { failed[key] = Date.now(); })
+      .then(function () { delete busy[key]; draw(); });
+  }
+  draw();
+}
+if (root.document) {
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-wx="refresh"]') && current) show(current.city, true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && current && document.getElementById('wx')) show(current.city); });
+}
+root.Weather = { show: show, parse: parse, view: view };
+})(typeof window !== 'undefined' ? window : globalThis);
