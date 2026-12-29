@@ -75,29 +75,31 @@ body{min-width:900px}
   .wk-year thead th{color:var(--soft);font-size:13px;border:0}
   .wk-year tbody th{text-align:start}
   .wk-year tr.on{background:color-mix(in srgb,var(--a) 14%,transparent);font-weight:700}
-  body[data-page=more] #view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;gap:16px;align-content:start}
+  body[data-page=more] #view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;gap:10px;align-content:start}
   body[data-page=more] #view>*{max-width:none;width:100%;min-width:0;margin:0}
   body[data-page=more] #view>.set-head,body[data-page=more] #view>p{grid-column:1/-1}
-  .set-head{padding:28px 32px;gap:22px;border-radius:24px;color:#fff;background:linear-gradient(120deg,var(--a),var(--b));box-shadow:0 12px 30px color-mix(in srgb,var(--a) 30%,transparent)}
-  .set-head img{width:96px;height:96px;border-radius:24px}
-  .set-head h2{color:#fff;font-size:30px}
-  .set-head p{color:rgba(255,255,255,.85);font-size:15px}
+  .set-head{padding:12px 24px;gap:16px;border-radius:24px;color:#fff;background:linear-gradient(120deg,var(--a),var(--b));box-shadow:0 12px 30px color-mix(in srgb,var(--a) 30%,transparent)}
+  .set-head img{width:56px;height:56px;border-radius:14px}
+  .set-head h2{color:#fff;font-size:22px}
+  .set-head p{color:rgba(255,255,255,.85);font-size:13px}
   .set-box{display:flex;flex-direction:column;min-width:0}
   .set-box.wide{grid-column:span 2}
   .set-box.wide:nth-last-child(2){grid-column:1/-1}
-  .set-box .set-title{margin:0 8px 8px;font-size:15px;font-weight:700}
+  .set-box .set-title{margin:0 8px 4px;font-size:14px;font-weight:700}
   .set-box .set-group{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:22px;box-shadow:0 8px 22px color-mix(in srgb,var(--a) 14%,transparent)}
-  #view .set-box .set{flex-direction:column;justify-content:center;text-align:center;gap:10px;min-height:220px;padding:24px 16px}
+  #view .set-box .set{flex-direction:column;justify-content:center;text-align:center;gap:4px;min-height:132px;padding:10px 12px}
   #view .set-box .set+.set{border-top:0;border-inline-start:1px solid var(--line)}
   #view .set-box .set:hover{background:color-mix(in srgb,var(--a) 8%,transparent);cursor:pointer}
   #view .set-box div.set:hover{background:none;cursor:default}
   #view .set-box .set:active{transform:none}
-  .set-box .set i{width:72px;height:72px;border-radius:22px;font-size:34px}
+  .set-box .set i{width:42px;height:42px;border-radius:13px;font-size:21px}
   .set-box .set span{flex:none;align-items:center}
-  .set-box .set b{font-size:18px}
-  .set-box .set small{font-size:13px}
+  .set-box .set b{font-size:15px}
+  .set-box .set small{font-size:12px}
   .set-box .set em{display:none}
-  #view .set-box .set select{min-width:160px}
+  #view .set-box .set select{min-width:140px;min-height:32px;padding-block:2px;margin:0}
+  body[data-page=more] main{padding-block:14px}
+  body[data-page=more] #view>p{margin:0}
 @media (min-width:1600px){
   body[data-page=calendar] #view{grid-template-columns:minmax(0,640px) minmax(0,1fr)}
   .cal-side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}

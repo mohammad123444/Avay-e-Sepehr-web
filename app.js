@@ -462,9 +462,8 @@ screens.qibla = function () {
   var turn = function (a) { return ' transform="rotate(' + a + ' 130 130)"'; };
   for (var a = 0; a < 360; a += 5) marks += '<line class="tick' + (a % 30 ? '' : ' big') + '" x1="130" y1="17" x2="130" y2="' + (a % 30 ? 22 : 27) + '"' + turn(a) + '/>';
   for (var n = 30; n < 360; n += 30) if (n % 90) marks += '<text class="deg" x="130" y="38"' + turn(n) + '>' + fa(n) + '</text>';
-  var wide = WIDE.matches;
-  [['شمال', 'ش', 130, 43], ['شرق', 'ق', 213, 130], ['جنوب', 'ج', 130, 217], ['غرب', 'غ', 47, 130]].forEach(function (x, i) {
-    marks += '<text class="card-dir' + (i ? '' : ' north') + (wide ? '' : ' one') + '" x="' + (wide ? x[2] : 130) + '" y="' + (wide ? x[3] : 47) + '"' + (wide ? '' : turn(i * 90)) + '>' + x[wide ? 0 : 1] + '</text>';
+  [['شمال', 130, 43], ['شرق', 213, 130], ['جنوب', 130, 217], ['غرب', 47, 130]].forEach(function (x, i) {
+    marks += '<text class="card-dir' + (i ? '' : ' north') + '" x="' + x[1] + '" y="' + x[2] + '">' + x[0] + '</text>';
   });
   for (var k = 0; k < 8; k++) {
     var len = k % 2 ? 100 : 78, w = k % 2 ? 7 : 11;
@@ -591,7 +590,7 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : '') + '">' + html + '</section>' : html;
   };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۰.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۰.۸</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +

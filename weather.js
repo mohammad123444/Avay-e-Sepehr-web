@@ -78,6 +78,7 @@ function parse(raw, air) {
   var a = air && air.current;
   return {
     offset: raw.utc_offset_seconds || 0,
+    past: h.time.slice(Math.max(0, start - 4), start + 2).map(function (t, i) { return [t, num(h.temperature_2m[Math.max(0, start - 4) + i])]; }),
     now: { temp: c.temperature_2m, feels: num(c.apparent_temperature), humidity: num(c.relative_humidity_2m), wind: num(c.wind_speed_10m), dir: num(c.wind_direction_10m), gust: num(c.wind_gusts_10m),
       pressure: num(c.pressure_msl), cloud: num(c.cloud_cover), dew: num(c.dew_point_2m), code: byCloud(num(c.weather_code) || 0, num(c.cloud_cover)), day: c.is_day !== 0 && c.is_day !== null,
       uv: num(h.uv_index[start]), visibility: num(h.visibility[start]) },
@@ -165,7 +166,10 @@ function keep(key, data) {
 }
 /* بالای صفحه نشان می‌دهد دما از فرودگاه آمده یا نه، و اگر نه چرا */
 function airNote(r) {
-  if (r.station) return '✈️ اندازه‌گیری فرودگاه ' + r.station + ' (' + fa(r.km) + ' کیلومتر)';
+  if (r.station) {
+    var min = Math.max(0, Math.round((Date.now() / 1000 - r.obs) / 60));
+    return '✈️ اندازه‌گیری فرودگاه ' + r.station + ' (' + fa(r.km) + ' کیلومتر)' + (has(r.obs) ? ' · ' + fa(min) + ' دقیقه پیش' + (min > 60 ? '؛ ترکیب با پیش‌بینی' : '') : '');
+  }
   if (r.air_note === 'wait') return 'در حال دریافت گزارش فرودگاه…';
   return r.air_note === 'nofile' ? '⚠️ فایل گزارش فرودگاه‌ها دریافت نشد؛ فقط پیش‌بینی است.' : 'گزارش تازه‌ای از فرودگاه نزدیک نیست؛ فقط پیش‌بینی است.';
 }
@@ -209,6 +213,30 @@ function get(url, ms) {
 var METAR = 'https://raw.githubusercontent.com/mohammad123444/download-Avay-e.Sepehr/metar-data/metar.json';
 var COVER = { CLR: 0, SKC: 0, FEW: 18, SCT: 43, BKN: 75, OVC: 100, OVX: 100 };
 function has(v) { return typeof v === 'number' && isFinite(v); }
+/* گزارش هر فرودگاه تا سه ساعت (از زمان اندازه‌گیری) نگه داشته می‌شود؛ اگر در دریافت بعدی نبود یا دریافت نشد، همان قبلی به کار می‌رود */
+/* دما تا یک ساعت کامل اثر دارد و تا سه ساعت کم‌کم کم می‌شود؛ باد و ابر و پدیده‌ها زود عوض می‌شوند و فقط تا نود دقیقه */
+var KEEP = 3 * 3600, FULL = 3600, SKY = 90 * 60, SAVED = 'avaye-metar';
+function remember(list) {
+  var old = [], newest = {};
+  try { old = JSON.parse(localStorage.getItem(SAVED)) || []; } catch (e) { /* خراب است؛ از نو */ }
+  old.concat(list || []).forEach(function (r) {
+    if (!r || Date.now() / 1000 - r.obsTime > KEEP) return;
+    if (!newest[r.icaoId] || r.obsTime >= newest[r.icaoId].obsTime) newest[r.icaoId] = r;
+  });
+  var kept = Object.keys(newest).map(function (k) { return newest[k]; });
+  try { localStorage.setItem(SAVED, JSON.stringify(kept)); } catch (e) { /* حافظه پر است */ }
+  return kept.length ? kept : list;
+}
+function old(r) { return Date.now() / 1000 - r.obsTime > SKY ? 1 : 0; }
+/* دمای پیش‌بینی در لحظهٔ اندازه‌گیری، تا فقط «خطای پیش‌بینی» به دمای الان منتقل شود */
+function modelAt(report, sec) {
+  var x = sec + report.offset, list = report.past || [];
+  for (var i = 1; i < list.length; i++) {
+    var a = Date.parse(list[i - 1][0] + ':00Z') / 1000, b = Date.parse(list[i][0] + ':00Z') / 1000;
+    if (x >= a && x <= b && has(list[i - 1][1]) && has(list[i][1])) return list[i - 1][1] + (list[i][1] - list[i - 1][1]) * (x - a) / (b - a);
+  }
+  return null;
+}
 function station(list, lat, lon, elev) {
   var R = Math.PI / 180, newest = {};
   list.forEach(function (r) { if (!newest[r.icaoId] || r.obsTime > newest[r.icaoId].obsTime) newest[r.icaoId] = r; });
@@ -217,19 +245,26 @@ function station(list, lat, lon, elev) {
     var c = Math.sin(lat * R) * Math.sin(r.lat * R) + Math.cos(lat * R) * Math.cos(r.lat * R) * Math.cos((r.lon - lon) * R);
     return { r: r, km: Math.acos(Math.max(-1, Math.min(1, c))) * 6371 };
   }).filter(function (x) {
-    return x.km <= 60 && has(x.r.temp) && Date.now() / 1000 - x.r.obsTime <= 6000 && !(has(elev) && has(x.r.elev) && Math.abs(elev - x.r.elev) > 300);
-  }).sort(function (a, b) { return a.km - b.km; })[0];
+    return x.km <= 60 && has(x.r.temp) && Date.now() / 1000 - x.r.obsTime <= KEEP && !(has(elev) && has(x.r.elev) && Math.abs(elev - x.r.elev) > 300);
+  }).sort(function (a, b) { return (old(a.r) - old(b.r)) || a.km - b.km; })[0];
 }
 function measure(report, found) {
   if (!found) return report;
   var r = found.r, n = report.now, was = n.temp;
+  var age = Math.max(0, Date.now() / 1000 - r.obsTime), weight = Math.min(1, Math.max(0, (KEEP - age) / (KEEP - FULL)));
+  var then = modelAt(report, r.obsTime);
+  var shift = (r.temp - (then === null ? was : then)) * weight;
+  report.station = r.icaoId; report.km = Math.round(found.km); report.obs = r.obsTime;
+  n.temp = was + shift;
+  if (has(n.feels)) n.feels += shift;
+  var bias = Math.abs(shift) <= 10 ? shift : 0;
+  report.hours.slice(0, 6).forEach(function (h, i) { h.temp += bias * (1 - i / 6); });
+  if (age > SKY) return report;
   var covers = (r.clouds || []).map(function (l) { return COVER[l.cover]; }).filter(has);
   var cloud = covers.length ? Math.max.apply(null, covers) : has(COVER[r.cover]) ? COVER[r.cover] : null;
   if (cloud === null && /\b(CAVOK|NSC|NCD)\b/.test((r.rawOb || '') + ' ' + (r.cover || ''))) cloud = Math.min(has(n.cloud) ? n.cloud : 25, 25);
   var w = (r.wxString || '').split(' ').filter(function (x) { return x.indexOf('VC') !== 0; }).join(' ');
   var wmo = /TS/.test(w) ? 95 : /SN|SG/.test(w) ? 73 : /SH/.test(w) && /RA/.test(w) ? 80 : /RA/.test(w) ? 61 : /DZ/.test(w) ? 51 : /FG/.test(w) ? 45 : null;
-  n.temp = r.temp;
-  if (has(n.feels)) n.feels += r.temp - was;
   if (has(r.dewp)) {
     var e = function (x) { return Math.exp(17.625 * x / (243.04 + x)); };
     n.dew = r.dewp;
@@ -241,9 +276,6 @@ function measure(report, found) {
   if (has(r.wdir)) n.dir = r.wdir;
   if (has(r.altim)) n.pressure = r.altim;
   n.code = wmo !== null ? wmo : byCloud(n.code >= 51 ? 3 : n.code, cloud);
-  var bias = Math.abs(r.temp - was) <= 10 ? r.temp - was : 0;
-  report.hours.slice(0, 6).forEach(function (h, i) { h.temp += bias * (1 - i / 6); });
-  report.station = r.icaoId; report.km = Math.round(found.km);
   return report;
 }
 var done = {};
@@ -253,7 +285,7 @@ function load(city, force) {
   /* پس از خطا تا یک دقیقه خودکار دوباره نمی‌پرسد */
   var wait = failed[key] && Date.now() - failed[key] < 60000;
   if (busy[key]) return;
-  if (!force && (wait || (data && Date.now() - data.at <= FRESH && !(data.at < expired)))) return;
+  if (!force && (wait || (data && data.report.air_note !== 'wait' && Date.now() - data.at <= FRESH && !(data.at < expired)))) return;
   busy[key] = true;
   delete failed[key];
   var urls = address(city[1], city[2]), limits = [8000, 12000, 15000];
@@ -290,7 +322,8 @@ function airports() {
   var mirror = 'https://cdn.jsdelivr.net/gh/mohammad123444/download-Avay-e.Sepehr@metar-data/metar.json';
   shared = get(METAR + '?t=' + Math.floor(Date.now() / 300000), 6000)
     .catch(function () { return get(mirror, 6000); })
-    .catch(function () { shared = null; return null; });
+    .catch(function () { shared = null; return null; })
+    .then(remember);
   return shared;
 }
 /* پس از هر بار ساخت صفحه صدا زده می‌شود */
