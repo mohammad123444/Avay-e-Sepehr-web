@@ -514,7 +514,7 @@ function camera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return fail('این مرورگر دسترسی به دوربین ندارد. سایت را در Chrome یا Safari باز کنید.');
   navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (s) {
-    if (box !== mine) return s.getTracks().forEach(function (t) { t.stop(); });
+    if (box !== mine || document.hidden) return s.getTracks().forEach(function (t) { t.stop(); });
     stream = s; video.srcObject = s; S.cam = ''; retry.hidden = true;
     var p = video.play(); if (p) p.catch(function () { fail('تصویر پخش نشد.'); });
   }).catch(function (e) {
@@ -559,5 +559,16 @@ function open(btn) {
   };
   sky(); options(); draw();
 }
+/* در پس‌زمینه دوربین و حسگر خاموش می‌شوند و با برگشتن دوباره روشن */
+document.addEventListener('visibilitychange', function () {
+  if (!box) return;
+  cancelAnimationFrame(frame);
+  EVENTS.forEach(function (n) { window.removeEventListener(n, onTurn); });
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null;
+  if (document.hidden) return;
+  EVENTS.forEach(function (n) { window.addEventListener(n, onTurn); });
+  camera(); draw();
+});
 document.addEventListener('click', function (e) { var b = e.target.closest('#sky-open'); if (b) open(b); });
 })();

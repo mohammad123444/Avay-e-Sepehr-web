@@ -66,6 +66,8 @@ function close() {
 var reading = 0;
 function rest() { clearTimeout(resting); if (!reading) resting = setTimeout(close, 180000); }
 function warm() { engine().then(rest, function () {}); }
+/* در پس‌زمینه موتور خواندن، اگر بیکار است، بسته می‌شود */
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden && !reading) close(); });
 
 /* عکس کمی کج است: پیش از ساختن سطرها با شیبِ معمولِ خط‌ها راست می‌شود */
 function words(data) {

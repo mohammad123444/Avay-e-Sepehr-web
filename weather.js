@@ -149,7 +149,9 @@ function address(lat, lon) {
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max' +
     '&forecast_days=10&models=' + MODELS.join(','), 'https://air-quality-api.open-meteo.com/v1/air-quality' + at + '&current=us_aqi,pm2_5,pm10'];
 }
-var memory = {}, busy = {}, failed = {}, current = null;
+var memory = {}, busy = {}, failed = {}, current = null, expired = 0;
+/* پس از برگشتن به برنامه، دادهٔ قدیمی‌تر از یک دقیقه دوباره گرفته می‌شود */
+function expire() { expired = Date.now() - 60000; failed = {}; }
 function stored() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 function keep(key, data) {
   memory[key] = data;
@@ -197,7 +199,7 @@ function show(city, force) {
   var data = memory[key] || stored()[key];
   /* پس از خطا تا یک دقیقه خودکار دوباره نمی‌پرسد */
   var wait = failed[key] && Date.now() - failed[key] < 60000;
-  if (!busy[key] && (force || (!wait && (!data || Date.now() - data.at > FRESH)))) {
+  if (!busy[key] && (force || (!wait && (!data || Date.now() - data.at > FRESH || data.at < expired)))) {
     busy[key] = true;
     delete failed[key];
     var urls = address(city[1], city[2]);
@@ -215,7 +217,7 @@ if (root.document) {
 /* هوای همین ساعت برای آسمانِ سربرگ؛ از همان نسخهٔ ذخیره‌شده، و اگر کهنه بود یک بار تازه می‌شود */
 function sky(city, ready) {
   var key = city[1].toFixed(4) + ',' + city[2].toFixed(4), data = memory[key] || stored()[key];
-  if ((!data || Date.now() - data.at > FRESH) && !busy[key] && !(Date.now() - failed[key] < 600000)) {
+  if ((!data || Date.now() - data.at > FRESH || data.at < expired) && !busy[key] && !(Date.now() - failed[key] < 600000)) {
     busy[key] = true;
     var urls = address(city[1], city[2]);
     Promise.all([get(urls[0]), get(urls[1]).catch(function () { return null; })])
@@ -227,5 +229,5 @@ function sky(city, ready) {
   var now = data.report.hours.filter(function (h) { return h.t.slice(0, 13) === hour; })[0];
   return now ? now.code : null;
 }
-root.Weather = { sky: sky, show: show, parse: parse, view: view };
+root.Weather = { sky: sky, show: show, expire: expire, parse: parse, view: view };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -47,11 +47,11 @@ function dates(jdn) {
 
 /* چه بخشی از امروز گذشته است (۰ تا ۱) */
 function dayPart() { var d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; }
-setInterval(function () {
+function tickDay() {
   var el = document.querySelector('.day.today');
   if (!el || document.hidden) return;
   if (+el.dataset.day !== today()) render(); else el.style.setProperty('--p', dayPart());
-}, 30000);
+}
 function monthGrid(withWork) {
   var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), now = today();
   var html = '<div class="card month"><div class="row"><button class="icon" data-go="-1" aria-label="ماه قبل">' + RIGHT + '</button><h1>' + MONTHS[shown.jm - 1] + ' ' + fa(shown.jy) +
@@ -457,7 +457,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۹.۱</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۹.۲</p>';
 };
 
 function applyTheme() {
@@ -874,19 +874,18 @@ document.addEventListener('change', function (e) {
   }
 });
 
+var checkUpdate = function () {};
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-    var check = function () { if (!document.hidden) reg.update().catch(function () {}); };
-    check();
-    document.addEventListener('visibilitychange', check);
+    checkUpdate = function () { if (!document.hidden) reg.update().catch(function () {}); };
+    checkUpdate();
   });
   var updating = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!had || updating) { had = true; return; }
     updating = true;
-    var busy = (window.LabUI && LabUI.busy()) || !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
-    if (busy) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); else location.reload();
+    if (inUse()) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); else location.reload();
   });
 }
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; if (tab === 'more') render(); });
@@ -894,10 +893,11 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: light)').addEventLis
 /* شمارش معکوس؛ صفحه فقط وقتی وقتِ شرعی رد شود یا روز عوض شود از نو ساخته می‌شود. */
 var seen = null;
 /* تاریخ قمری و مناسبت‌ها از همان فایلِ نسخهٔ اصلی به‌روز می‌شود؛ آخرین نسخهٔ سالم روی گوشی می‌ماند. */
-(function () {
+var refreshCalendar = (function () {
   var STORE = 'avaye-remote-cal';
-  var SOURCES = ['https://cdn.jsdelivr.net/gh/mohammad123444/download-Avay-e.Sepehr@main/calendar/occasions.json',
-    'https://raw.githubusercontent.com/mohammad123444/download-Avay-e.Sepehr/main/calendar/occasions.json'];
+  var SOURCES = [
+    'https://raw.githubusercontent.com/mohammad123444/download-Avay-e.Sepehr/main/calendar/occasions.json',
+    'https://cdn.jsdelivr.net/gh/mohammad123444/download-Avay-e.Sepehr@main/calendar/occasions.json'];
   function apply(d) {
     var used = false;
     if (d && d.hijriMonthStarts) used = C.setHijriTable(d.hijriMonthStarts);
@@ -910,14 +910,24 @@ var seen = null;
     return used;
   }
   try { if (apply(JSON.parse(localStorage.getItem(STORE)))) render(); } catch (e) { /* هنوز چیزی ذخیره نشده */ }
-  (function next(i) {
-    if (i >= SOURCES.length) return;
-    fetch(SOURCES[i], { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { if (apply(d)) { try { localStorage.setItem(STORE, JSON.stringify(d)); } catch (e) { /* حافظه پر است */ } render(); } })
-      .catch(function () { next(i + 1); });
-  })(0);
+  function load() {
+    (function next(i) {
+      if (i >= SOURCES.length) return;
+      var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 8000);
+      fetch(SOURCES[i], { cache: 'no-cache', signal: stop.signal }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          clearTimeout(timer);
+          var text = JSON.stringify(d), old = null;
+          try { old = localStorage.getItem(STORE); } catch (e) { /* بی‌حافظه */ }
+          if (text !== old && apply(d)) { try { localStorage.setItem(STORE, text); } catch (e) { /* حافظه پر است */ } if (!inUse()) render(); }
+        })
+        .catch(function () { clearTimeout(timer); next(i + 1); });
+    })(0);
+  }
+  load();
+  return load;
 })();
-setInterval(function () {
+function tickLeft() {
   var el = document.getElementById('left');
   if (!el || document.hidden) return;
   var n = nextPrayer();
@@ -932,7 +942,34 @@ setInterval(function () {
   }
   el.textContent = span(n.left);
   document.getElementById('next-name').textContent = n.name;
-}, 1000);
+}
+/* در پس‌زمینه همه‌چیز می‌ایستد تا باتری مصرف نشود؛ با برگشتن، همان لحظه به‌روز می‌شود */
+function inUse() {
+  return (window.LabUI && LabUI.busy()) || !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+}
+var timers = [], asleep = false;
+var compassEvent = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+function startClocks() { if (!timers.length) timers = [setInterval(tickDay, 30000), setInterval(tickLeft, 1000)]; }
+function sleep() {
+  asleep = true;
+  timers.forEach(clearInterval); timers = [];
+  if (listening) window.removeEventListener(compassEvent, onOrientation);
+}
+function wake() {
+  if (document.hidden) return;
+  asleep = false;
+  startClocks();
+  if (listening) { heading = null; window.addEventListener(compassEvent, onOrientation); }
+  if (window.Weather) Weather.expire();
+  if (!inUse()) render();
+  refreshCalendar();
+  checkUpdate();
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) sleep(); else wake(); });
+window.addEventListener('pagehide', sleep);
+window.addEventListener('pageshow', function (e) { if (e.persisted) wake(); });
+window.addEventListener('online', wake);
+if (!document.hidden) startClocks();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 render();
 })();
