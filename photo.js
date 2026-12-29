@@ -84,7 +84,7 @@ function load(city, seen) {
       return picture(found.url).then(function (pic) {
         tries++;
         var d = seen.reduce(function (m, s) { return Math.min(m, distance(pic.look, s)); }, 64);
-        if (!best || d > best.distance) best = { distance: d, day: day, data: pic.data, look: pic.look, caption: item[1] || found.extract || item[0], page: found.page, credit: found.credit };
+        if (!best || d > best.distance) best = { distance: d, day: day, data: pic.data, look: pic.look, caption: String(item[1] || found.extract || item[0]).replace(/\s*\([\s؛،,;]*\)/g, ''), page: found.page, credit: found.credit };
       });
     }).catch(function () { /* منبعِ بعدی */ }).then(next);
   }

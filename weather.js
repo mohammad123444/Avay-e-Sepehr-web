@@ -151,7 +151,7 @@ function address(lat, lon) {
 }
 var memory = {}, busy = {}, failed = {}, current = null, expired = 0;
 /* پس از برگشتن به برنامه، دادهٔ قدیمی‌تر از یک دقیقه دوباره گرفته می‌شود */
-function expire() { expired = Date.now() - SKIP; failed = {}; }
+function expire() { expired = Date.now() - SKIP; failed = {}; busy = {}; shared = null; }
 function stored() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 function keep(key, data) {
   memory[key] = data;
@@ -160,13 +160,19 @@ function keep(key, data) {
   Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; }).slice(4).forEach(function (k) { delete all[k]; });
   try { localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) { /* حافظه پر است؛ فقط همین‌بار نشان داده می‌شود */ }
 }
+/* بالای صفحه نشان می‌دهد دما از فرودگاه آمده یا نه، و اگر نه چرا */
+function airNote(r) {
+  if (r.station) return '✈️ اندازه‌گیری فرودگاه ' + r.station + ' (' + fa(r.km) + ' کیلومتر)';
+  if (r.air_note === 'wait') return 'در حال دریافت گزارش فرودگاه…';
+  return r.air_note === 'nofile' ? '⚠️ فایل گزارش فرودگاه‌ها دریافت نشد؛ فقط پیش‌بینی است.' : 'گزارش تازه‌ای از فرودگاه نزدیک نیست؛ فقط پیش‌بینی است.';
+}
 function draw() {
   var box = document.getElementById('wx');
   if (!box || !current) return;
   var key = current.key, data = memory[key] || stored()[key];
   var open = [].map.call(box.querySelectorAll('details'), function (d) { return d.open; });
   var note = busy[key] ? 'در حال دریافت آب‌وهوا…' : failed[key] ? (data ? 'به‌روزرسانی انجام نشد؛ آخرین اطلاعات ذخیره‌شده نمایش داده می‌شود.' : 'دریافت آب‌وهوا ممکن نشد. اینترنت را بررسی کنید.') : '';
-  box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data && !busy[key] && Date.now() - data.at > STALE ? '<div class="card"><p class="red">این اطلاعات بیش از سه ساعت قدیمی است.</p></div>' : '') + (data ? view(data.report, data.at) : '') + (data && data.report.station ? '<p class="soft center">✈️ اندازه‌گیری فرودگاه ' + data.report.station + ' (' + fa(data.report.km) + ' کیلومتر)</p>' : '') +
+  box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data && !busy[key] && Date.now() - data.at > STALE ? '<div class="card"><p class="red">این اطلاعات بیش از سه ساعت قدیمی است.</p></div>' : '') + (data ? '<div class="card"><p class="soft">' + airNote(data.report) + '</p></div>' + view(data.report, data.at) : '') +
     (busy[key] ? '' : '<button class="main" data-wx="refresh">به‌روزرسانی</button>') +
     '<p class="soft center gap">' + (data ? 'آخرین دریافت: ' + new Date(data.at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) + '<br>' : '') + 'داده: Open-Meteo.com (CC BY 4.0) · برآورد مدل هواشناسی</p>';
   box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; fill(d); });
@@ -188,8 +194,8 @@ function paint(box) {
   note.appendChild(link);
   card.appendChild(note);
 }
-function get(url) {
-  var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
+function get(url, ms) {
+  var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, ms || 15000);
   return fetch(url, { signal: stop.signal }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).finally(function () { clearTimeout(timer); });
 }
 /* مثل نسخهٔ اصلی: هر درخواست یک بار و هر مکان تا سه بار دوباره امتحان می‌شود */
@@ -244,25 +250,42 @@ function load(city, force) {
   if (!force && (wait || (data && Date.now() - data.at <= FRESH && !(data.at < expired)))) return;
   busy[key] = true;
   delete failed[key];
-  var urls = address(city[1], city[2]);
-  var twice = function (u) { return get(u).catch(function () { return get(u); }); };
+  var urls = address(city[1], city[2]), limits = [8000, 12000, 15000];
+  /* پیش‌بینی همین که رسید نشان داده می‌شود؛ کیفیت هوا و فرودگاه منتظرش نمی‌گذارند */
   (function attempt(n) {
-    Promise.all([twice(urls[0]), get(urls[1]).catch(function () { return null; }), get(METAR + '?t=' + Math.floor(Date.now() / 300000)).catch(function () { return []; })])
-      .then(function (a) {
-        var report = parse(a[0], a[1]);
-        try { report = measure(report, station(a[2], city[1], city[2], a[0].elevation)); } catch (e) { /* گزارش فرودگاه خراب است؛ همان پیش‌بینی می‌ماند */ }
-        keep(key, { at: Date.now(), report: report }); finish();
-      })
-      .catch(function () {
-        if (n < 2 && !document.hidden) return setTimeout(function () { attempt(n + 1); }, (n + 1) * 3000);
-        failed[key] = Date.now(); finish();
-      });
+    get(urls[0], limits[n]).then(function (raw) {
+      var air = null, list, at = Date.now();
+      function put() {
+        var report = parse(raw, air);
+        report.air_note = list === undefined ? 'wait' : list ? 'none' : 'nofile';
+        try { if (list) report = measure(report, station(list, city[1], city[2], raw.elevation)); } catch (e) { /* گزارش خراب است؛ همان پیش‌بینی */ }
+        keep(key, { at: at, report: report });
+      }
+      put(); finish();
+      var more = function () { try { put(); } catch (e) { return; } draw(); };
+      get(urls[1], 10000).then(function (x) { air = x; more(); }, function () {});
+      airports().then(function (x) { list = x; more(); });
+    }).catch(function () {
+      if (n < 2 && !document.hidden) return setTimeout(function () { attempt(n + 1); }, (n + 1) * 2000);
+      failed[key] = Date.now(); finish();
+    });
   })(0);
   function finish() {
     delete busy[key]; draw();
     var waiting = done[key]; delete done[key];
     if (waiting && !failed[key]) waiting();
   }
+}
+/* یک بار برای همهٔ مکان‌ها؛ اگر GitHub کند بود از آینهٔ دوم */
+var shared = null, sharedAt = 0;
+function airports() {
+  if (shared && Date.now() - sharedAt < 60000) return shared;
+  sharedAt = Date.now();
+  var mirror = 'https://cdn.jsdelivr.net/gh/mohammad123444/download-Avay-e.Sepehr@metar-data/metar.json';
+  shared = get(METAR + '?t=' + Math.floor(Date.now() / 300000), 6000)
+    .catch(function () { return get(mirror, 6000); })
+    .catch(function () { shared = null; return null; });
+  return shared;
 }
 /* پس از هر بار ساخت صفحه صدا زده می‌شود */
 function show(city, force) {
