@@ -702,7 +702,7 @@ function askTime(button) {
   if (next && next.className === 'icsrow') { next.remove(); return; }
   var box = document.createElement('div');
   box.className = 'icsrow';
-  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="09:00"></label><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button>';
+  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="09:00"></label><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button><button type="button" class="pill" data-gcal="' + button.dataset.ics + '">تقویم گوگل</button><span class="soft icsmsg" role="status"></span>';
   row.after(box);
 }
 function icsFile(jdn, text, time) {
@@ -727,15 +727,49 @@ function icsFile(jdn, text, time) {
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + clean, 'TRIGGER:PT0S', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
+/* آیفون و آیپد (آیپدِ تازه خود را Mac معرفی می‌کند) */
+function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
+function installed() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+function calendarSaid(button, text) { button.parentNode.querySelector('.icsmsg').textContent = text; }
+/* آیفون: در برنامهٔ نصب‌شده منوی اشتراک‌گذاری، در Safari خودِ فایل تقویم؛ بقیه: دانلود */
 function addToCalendar(button) {
   var note = notesOf(selected)[+button.dataset.icsgo], time = button.parentNode.querySelector('input').value;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
+  var ics = icsFile(selected, note.t, time.slice(0, 5)), name = 'avaye-sepehr-reminder.ics';
+  var openData = function () {
+    window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+    calendarSaid(button, 'اگر صفحهٔ تقویم باز نشد، دکمهٔ «تقویم گوگل» را بزنید.');
+  };
+  if (isIOS()) {
+    if (installed() && navigator.share && navigator.canShare && window.File) {
+      var file = ['text/calendar', 'text/plain'].map(function (type) { return new File([ics], name, { type: type }); })
+        .filter(function (f) { return navigator.canShare({ files: [f] }); })[0];
+      if (file) {
+        navigator.share({ files: [file] }).then(function () {
+          calendarSaid(button, 'اگر رویداد اضافه نشد، دکمهٔ «تقویم گوگل» را بزنید.');
+        }).catch(function (e) {
+          if (e.name !== 'AbortError') calendarSaid(button, 'اشتراک‌گذاری نشد؛ دکمهٔ «تقویم گوگل» را بزنید.');
+        });
+        return;
+      }
+    }
+    return openData();
+  }
   var link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([icsFile(selected, note.t, time.slice(0, 5))], { type: 'text/calendar;charset=utf-8' }));
-  link.download = 'avaye-sepehr-reminder.ics';
+  link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+  link.download = name;
   link.click();
   setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
-  button.parentNode.innerHTML = '<span class="soft">فایل ساخته شد. آن را باز کنید و «افزودن» را بزنید.</span>';
+  calendarSaid(button, 'فایل ساخته شد. آن را باز کنید و «افزودن» را بزنید.');
+}
+/* راه دوم: صفحهٔ آمادهٔ رویداد در تقویم گوگل (اینترنت می‌خواهد) */
+function googleCalendar(button) {
+  var note = notesOf(selected)[+button.dataset.gcal], time = button.parentNode.querySelector('input').value;
+  if (!note || !/^\d\d:\d\d/.test(time)) return;
+  var start = icsFile(selected, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{6})/)[1];
+  var end = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8), +start.slice(9, 11), +start.slice(11, 13) + 15))
+    .toISOString().replace(/[-:]|\.\d+Z/g, '');
+  window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(note.t) + '&dates=' + start + '/' + end, '_blank', 'noopener');
 }
 
 function exportFile() {
@@ -958,6 +992,7 @@ document.addEventListener('click', function (e) {
   else if (b.id === 'export') exportFile();
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
+  else if (b.dataset.gcal) googleCalendar(b);
   else if (b.id === 'gps') {
     if (!navigator.geolocation) { alert('موقعیت مکانی در دسترس نیست.'); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
