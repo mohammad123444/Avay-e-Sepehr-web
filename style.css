@@ -395,10 +395,6 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
   nav button{flex:none;min-height:66px;font-size:13px}
   main{box-sizing:border-box;max-width:none;margin:0;padding:24px 24px 32px;padding-inline-start:146px}
   #view>*{max-width:760px;margin-inline:auto}
-  body[data-page=calendar] #view{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:18px;align-content:start;align-items:start;max-width:1280px;margin-inline:auto}
-  body[data-page=calendar] #view>*{grid-column:2;max-width:none;width:100%;box-sizing:border-box;min-width:0}
-  body[data-page=calendar] #view>.hero{grid-column:1/-1;margin-bottom:16px;padding:20px 28px;min-height:170px}
-  body[data-page=calendar] #view>:nth-child(2){grid-column:1;grid-row:2/span 8}
   .hero .today-line{font-size:30px}
   .hero .others{font-size:16px;margin-top:10px}
   #toast{bottom:24px}
@@ -422,35 +418,108 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
 }
 button:focus-visible{outline:2px solid var(--goldt);outline-offset:2px}
 
-/* تقویم تمام‌صفحه: ردیف‌های ماه همهٔ ارتفاع آزاد را پر می‌کنند */
-body[data-page=calendar] .month{display:flex;flex-direction:column;box-sizing:border-box;height:calc(100vh - 215px);height:calc(100dvh - 215px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:370px}
-body[data-page=calendar] .month .grid{flex:1;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr)}
-body[data-page=calendar] .month .day{min-height:0}
-
 @media (min-width:900px) and (min-height:520px){
-  body[data-page=calendar] main{padding-top:12px;padding-inline-end:14px}
-  body[data-page=calendar] #view{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
-  body[data-page=calendar] #view>*{grid-column:auto}
-  body[data-page=calendar] #view>.hero{grid-column:1/-1;margin-bottom:10px;padding:8px 24px;min-height:0}
-  body[data-page=calendar] #view>:nth-child(2){grid-column:1/-1;grid-row:auto;height:calc(100vh - 185px);height:calc(100dvh - 185px)}
-  body[data-page=calendar] .month .day b{font-size:clamp(20px,3.6vmin,40px)}
-  body[data-page=calendar] .month .day small.g{font-size:13px;left:10px;bottom:7px}
-  body[data-page=calendar] .month .grid .head{font-size:17px}
 }
 
-/* گوشی افقی: منو کنار صفحه، سربرگ در یک ستون و ماه در تمام ارتفاع */
-@media (orientation:landscape) and (max-height:519px){
-  nav{inset-inline-start:calc(4px + env(safe-area-inset-right));inset-inline-end:auto;top:4px;bottom:4px;flex-direction:column;width:60px;padding:3px;gap:1px}
-  nav button{flex:1;min-height:0;justify-content:center;font-size:10px;padding:0}
-  nav svg{width:19px;height:19px}
-  main{max-width:none;margin:0;padding:4px 6px;padding-inline-start:calc(70px + env(safe-area-inset-right))}
-  body[data-page=calendar] #view{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:0 8px;align-items:start;align-content:start}
-  body[data-page=calendar] #view>*{grid-column:2;min-width:0}
-  body[data-page=calendar] #view>.hero{grid-row:1}
-  body[data-page=calendar] #view>:nth-child(2){grid-column:1;grid-row:1/span 8;height:calc(100vh - 8px);height:calc(100dvh - 8px);min-height:0;margin:0;padding:4px 6px}
-  body[data-page=calendar] .month .row button{min-height:30px}
-  body[data-page=calendar] .month h1{font-size:16px}
-  body[data-page=calendar] .month .day b{padding:0;font-size:15px}
-  .hero .today-line{font-size:15px;white-space:normal}
-  .hero .others{flex-direction:column;align-items:center;gap:0}
+
+/* موبایل: حروف تکی قطب‌نما مثل قبل */
+@media not all and (min-width:900px) and (min-height:520px){
+  #compass text.card-dir.one{font-size:21px}
+}
+
+/* تقویم رایانه: سربرگ تمام‌عرض، ماهِ جمع‌وجور و ستون کناری برای روز، یادآوری و مناسبت‌ها */
+@media (min-width:900px) and (min-height:520px){
+  body[data-page=calendar] main{padding-top:12px;padding-inline-end:14px}
+  body[data-page=calendar] #view{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 16px;align-items:start;align-content:start}
+  body[data-page=calendar] #view>*{width:100%;max-width:none;min-width:0;margin-inline:0}
+  body[data-page=calendar] #view>.hero{grid-column:1/-1;margin-bottom:12px;padding:8px 24px;min-height:0}
+  body[data-page=calendar] #view>.month{max-width:640px;justify-self:end;padding:10px}
+  body[data-page=calendar] .month .grid{gap:6px}
+  body[data-page=calendar] .month .day{min-height:0;height:clamp(52px,9vh,72px)}
+  body[data-page=calendar] .month .day b{font-size:22px}
+  body[data-page=calendar] .month .day small.g{font-size:11px;left:7px;bottom:5px}
+  body[data-page=calendar] .month .grid .head{font-size:15px}
+  .cal-side>div{min-width:0}
+  body[data-page=calendar] #view>.cal-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+  .month-occ{max-height:240px;overflow:auto}
+  .month-occ .occ{width:100%;margin:0;padding:6px 4px;gap:12px;background:none;color:inherit;text-align:start;border-radius:10px;font-size:14px}
+  .month-occ .occ+.occ{border-top:1px solid var(--line)}
+  .month-occ .occ em{min-width:30px}
+  .month-occ .occ.red{color:var(--red)}
+  .month-occ .occ.on{background:color-mix(in srgb,var(--a) 14%,transparent)}
+  .month-occ .occ:active{transform:none}
+}
+@media (min-width:1600px) and (min-height:520px){
+  body[data-page=calendar] #view{grid-template-columns:minmax(0,640px) minmax(0,1fr)}
+  .cal-side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+  .month-occ{max-height:460px}
+}
+
+/* هوا در رایانه: تمام‌صفحه */
+@media (min-width:900px) and (min-height:520px){
+  body[data-page=weather] #view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:stretch;align-content:start}
+  body[data-page=weather] #view>*{max-width:none;width:100%;min-width:0;margin-inline:0}
+  body[data-page=weather] #view>#wx,body[data-page=weather] #view>p,body[data-page=weather] #view>button{grid-column:1/-1}
+  .wx-top,.wx-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 16px}
+  .wx-top>*{min-width:0}
+  .wx-bottom>*{min-width:0;display:flex;flex-direction:column}
+  .wx-bottom>div>.card:last-child{flex:1}
+  .wx-now{align-content:end;min-height:460px;padding:24px 28px;overflow:hidden}
+  .wx-now>b{font-size:92px;line-height:1.2}
+  .wx-now>span{font-size:96px}
+  .wx-now>p{font-size:18px}
+  .wx-now.has-photo,.wx-now.has-photo .soft,.wx-now.has-photo a{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+  .wx-now .wx-photo{font-size:14px;margin-top:14px}
+  .wx-days .wx-day summary{padding:6px 0}
+  .wx-hours>div{flex:1 0 58px}
+  .wx-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* کاری در رایانه: تمام‌صفحه */
+@media (min-width:900px) and (min-height:520px){
+  body[data-page=work] #view{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 16px;align-items:start;align-content:start}
+  body[data-page=work] #view>*{max-width:none;width:100%;min-width:0;margin-inline:0}
+  body[data-page=work] #view>details:only-child{grid-column:1/-1;max-width:900px;justify-self:center}
+  body[data-page=work] .month .day{height:clamp(58px,10.5vh,100px)}
+  body[data-page=work] .month .day b{font-size:24px}
+  body[data-page=work] .month .day small{font-size:13px}
+  body[data-page=work] #view{grid-template-rows:auto 1fr}
+  body[data-page=work] #view>.wk-side{min-width:0;grid-column:2;grid-row:1/span 2}
+  [data-page=work] .wk-side .tiles{gap:8px;margin-top:8px}
+  [data-page=work] .wk-side .tiles div{padding:12px 4px}
+  [data-page=work] .wk-side .tiles b{font-size:24px}
+  .wk-side .tiles span{font-size:13px}
+  body[data-page=work] #view>.wk-year{grid-column:1;overflow-x:auto}
+  .wk-year table{width:100%;border-collapse:collapse;text-align:center;font-size:14px}
+  .wk-year th,.wk-year td{padding:5px 4px;border-top:1px solid var(--line)}
+  .wk-year thead th{color:var(--soft);font-size:13px;border:0}
+  .wk-year tbody th{text-align:start}
+  .wk-year tr.on{background:color-mix(in srgb,var(--a) 14%,transparent);font-weight:700}
+}
+
+/* بیشتر در رایانه: سربرگ و کاشی‌های تمام‌صفحه */
+@media (min-width:900px) and (min-height:520px){
+  body[data-page=more] #view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;gap:16px;align-content:start}
+  body[data-page=more] #view>*{max-width:none;width:100%;min-width:0;margin:0}
+  body[data-page=more] #view>.set-head,body[data-page=more] #view>p{grid-column:1/-1}
+  .set-head{padding:28px 32px;gap:22px;border-radius:24px;color:#fff;background:linear-gradient(120deg,var(--a),var(--b));box-shadow:0 12px 30px color-mix(in srgb,var(--a) 30%,transparent)}
+  .set-head img{width:96px;height:96px;border-radius:24px}
+  .set-head h2{color:#fff;font-size:30px}
+  .set-head p{color:rgba(255,255,255,.85);font-size:15px}
+  .set-box{display:flex;flex-direction:column;min-width:0}
+  .set-box.wide{grid-column:span 2}
+  .set-box.wide:nth-last-child(2){grid-column:1/-1}
+  .set-box .set-title{margin:0 8px 8px;font-size:15px;font-weight:700}
+  .set-box .set-group{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:22px;box-shadow:0 8px 22px color-mix(in srgb,var(--a) 14%,transparent)}
+  #view .set-box .set{flex-direction:column;justify-content:center;text-align:center;gap:10px;min-height:220px;padding:24px 16px}
+  #view .set-box .set+.set{border-top:0;border-inline-start:1px solid var(--line)}
+  #view .set-box .set:hover{background:color-mix(in srgb,var(--a) 8%,transparent);cursor:pointer}
+  #view .set-box div.set:hover{background:none;cursor:default}
+  #view .set-box .set:active{transform:none}
+  .set-box .set i{width:72px;height:72px;border-radius:22px;font-size:34px}
+  .set-box .set span{flex:none;align-items:center}
+  .set-box .set b{font-size:18px}
+  .set-box .set small{font-size:13px}
+  .set-box .set em{display:none}
+  #view .set-box .set select{min-width:160px}
 }

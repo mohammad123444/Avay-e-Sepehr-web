@@ -120,18 +120,21 @@ function view(r, at) {
   if (n.cloud !== null) tile('☁️', 'پوشش ابر', whole(n.cloud) + '٪');
   if (today.mm !== null) tile('🌧️', 'بارش امروز', fa(today.mm.toFixed(1)) + ' <u>میلی‌متر</u>', today.rain !== null ? 'احتمال ' + whole(today.rain) + '٪' : '');
   var level = r.air && AQI.filter(function (x) { return r.air.aqi <= x[0]; })[0];
-  return (old ? '<div class="card"><p class="red">این اطلاعات قدیمی است؛ به اینترنت وصل شوید.</p></div>' : '') +
-    '<section class="card wx-now"><span>' + emoji(n.code, n.day) + '</span><b>' + deg(n.temp) + '</b><p>' + (TEXT[n.code] || 'نامشخص') + '</p><p class="soft">' + (n.feels !== null ? 'احساس واقعی ' + deg(n.feels) + ' · ' : '') + 'بیشینه ' + deg(today.max) + ' · کمینه ' + deg(today.min) + '</p></section>' +
-    '<div class="card"><h2>پیش‌بینی ساعتی</h2>' + strip(hours.slice(0, 24), true) + '</div>' +
-    '<div class="card"><h2>جزئیات هوا</h2><div class="wx-tiles">' + tiles.join('') + '</div></div>' +
-    (r.air ? '<div class="card"><h2>کیفیت هوا (AQI)</h2><p><b class="wx-aqi" style="background:' + level[2] + '">' + fa(r.air.aqi) + '</b> ' + level[1] + '</p><p class="soft">' + [r.air.pm25 !== null ? 'PM2.5: ' + whole(r.air.pm25) : '', r.air.pm10 !== null ? 'PM10: ' + whole(r.air.pm10) : ''].filter(Boolean).join(' · ') + ' میکروگرم بر مترمکعب</p></div>' : '') +
-    '<div class="card"><h2>طلوع و غروب</h2><div class="row"><span>🌅 ' + hhmm(today.sunrise) + '</span><span>🌇 ' + hhmm(today.sunset) + '</span></div></div>' +
-    '<div class="card"><h2>پیش‌بینی ' + fa(days.length) + ' روز آینده</h2>' + days.map(function (d, i) {
+  var warn = (old ? '<div class="card"><p class="red">این اطلاعات قدیمی است؛ به اینترنت وصل شوید.</p></div>' : '');
+  var now = '<section class="card wx-now"><span>' + emoji(n.code, n.day) + '</span><b>' + deg(n.temp) + '</b><p>' + (TEXT[n.code] || 'نامشخص') + '</p><p class="soft">' + (n.feels !== null ? 'احساس واقعی ' + deg(n.feels) + ' · ' : '') + 'بیشینه ' + deg(today.max) + ' · کمینه ' + deg(today.min) + '</p></section>';
+  var hourly = '<div class="card"><h2>پیش‌بینی ساعتی</h2>' + strip(hours.slice(0, 24), true) + '</div>';
+  var detail = '<div class="card"><h2>جزئیات هوا</h2><div class="wx-tiles">' + tiles.join('') + '</div></div>';
+  var air = (r.air ? '<div class="card"><h2>کیفیت هوا (AQI)</h2><p><b class="wx-aqi" style="background:' + level[2] + '">' + fa(r.air.aqi) + '</b> ' + level[1] + '</p><p class="soft">' + [r.air.pm25 !== null ? 'PM2.5: ' + whole(r.air.pm25) : '', r.air.pm10 !== null ? 'PM10: ' + whole(r.air.pm10) : ''].filter(Boolean).join(' · ') + ' میکروگرم بر مترمکعب</p></div>' : '');
+  var sun = '<div class="card"><h2>طلوع و غروب</h2><div class="row"><span>🌅 ' + hhmm(today.sunrise) + '</span><span>🌇 ' + hhmm(today.sunset) + '</span></div></div>';
+  var week = '<div class="card wx-days"><h2>پیش‌بینی ' + fa(days.length) + ' روز آینده</h2>' + days.map(function (d, i) {
       var p = d.date.split('-'), dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
       var label = i === 0 ? 'امروز' : i === 1 ? 'فردا' : WEEK[dt.getUTCDay()];
       return '<details class="wx-day" data-date="' + d.date + '"><summary><span>' + label + '<small>' + dt.toLocaleDateString('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'UTC' }) + '</small></span><em>' + emoji(d.code, true) + '</em><i>' + (d.rain >= 20 ? whole(d.rain) + '٪' : '') + '</i><b>' + deg(d.max) + '</b><span class="soft">' + deg(d.min) + '</span></summary>' +
         '<p class="soft">' + (TEXT[d.code] || '') + (d.wind !== null ? ' · باد تا ' + whole(d.wind) + ' km/h' : '') + ' · طلوع ' + hhmm(d.sunrise) + ' · غروب ' + hhmm(d.sunset) + '</p>' + '</details>';
     }).join('') + '</div>';
+  /* رایانه: عکسِ بزرگ کنارِ روزهای آینده، سپس ساعتی و جزئیات در تمام عرض */
+  if (root.matchMedia && root.matchMedia('(min-width:900px) and (min-height:520px)').matches) return warn + '<div class="wx-top">' + now + week + '</div>' + hourly + '<div class="wx-bottom">' + detail + '<div>' + air + sun + '</div></div>';
+  return warn + now + hourly + detail + air + sun + week;
 }
 
 function fill(box) {
@@ -185,7 +188,10 @@ function paint(box) {
   var p = root.CityPhoto.get(current.key, current.city[0], draw);
   if (!p) return;
   var veil = 'color-mix(in srgb,var(--card) 70%,transparent)';
-  card.style.background = 'linear-gradient(' + veil + ',' + veil + '),url("' + p.data + '") center/cover';
+  if (root.matchMedia && root.matchMedia('(min-width:900px) and (min-height:520px)').matches) veil = 'transparent 30%,rgba(5,10,30,.82)';
+  else veil = veil + ',' + veil;
+  card.classList.add('has-photo');
+  card.style.background = 'linear-gradient(' + veil + '),url("' + p.data + '") center/cover';
   var note = document.createElement('p'), link = document.createElement('a');
   note.className = 'wx-photo';
   note.textContent = p.caption;
