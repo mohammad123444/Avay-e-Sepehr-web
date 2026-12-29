@@ -41,16 +41,19 @@ body{min-width:900px}
   body[data-page=weather] #view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:stretch;align-content:start}
   body[data-page=weather] #view>*{max-width:none;width:100%;min-width:0;margin-inline:0}
   body[data-page=weather] #view>#wx,body[data-page=weather] #view>p,body[data-page=weather] #view>button{grid-column:1/-1}
+  body[data-page=weather] #view{--wx-h:clamp(280px,46vh,380px);max-width:1100px;margin-inline:auto}
+  .wx-top>*{height:var(--wx-h);box-sizing:border-box}
+  .wx-top>.wx-days{overflow-y:auto}
   .wx-top,.wx-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 16px}
   .wx-top>*{min-width:0}
   .wx-bottom>*{min-width:0;display:flex;flex-direction:column}
   .wx-bottom>div>.card:last-child{flex:1}
-  .wx-now{align-content:end;min-height:460px;padding:24px 28px;overflow:hidden}
-  .wx-now>b{font-size:92px;line-height:1.2}
-  .wx-now>span{font-size:96px}
-  .wx-now>p{font-size:18px}
+  .wx-now{align-content:end;min-height:0;padding:16px 22px;overflow:hidden}
+  .wx-now>b{font-size:54px;line-height:1.2}
+  .wx-now>span{font-size:60px}
+  .wx-now>p{font-size:15px;margin-block:4px}
   .wx-now.has-photo,.wx-now.has-photo .soft,.wx-now.has-photo a{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
-  .wx-now .wx-photo{font-size:14px;margin-top:14px}
+  .wx-now .wx-photo{font-size:12px;margin-top:6px}
   .wx-days .wx-day summary{padding:6px 0}
   .wx-hours>div{flex:1 0 58px}
   .wx-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -100,3 +103,24 @@ body{min-width:900px}
   .cal-side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
   .month-occ{max-height:460px}
 }
+
+/* آزمایش: همهٔ صفحه‌ها و پنجره‌ها تمام‌صفحه */
+  body[data-page=lab] #view>*{max-width:none}
+  #lab-root{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 16px;align-content:start}
+  #lab-root>*{grid-column:1/-1;min-width:0}
+  #lab-root>.lab-row,#lab-root>.lab-cell{grid-column:auto}
+  .lab-cell{display:flex;flex-direction:column}
+  .lab-cell>.card{flex:1}
+  .lab-home{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 16px;min-height:calc(100vh - 56px)}
+  .lab-home>.card:first-child{grid-row:1/3;display:flex;flex-direction:column;justify-content:center;padding:32px}
+  .lab-home>.lab-wide{margin-top:0;min-height:72px}
+  #lab-root .lab-scroll{max-height:calc(100vh - 110px)}
+  #lab-modal .lab-dialog{box-sizing:border-box;width:100%;max-width:none;height:100vh;max-height:100vh;border-radius:0;padding:24px 32px}
+  #lab-modal .lab-dialog:not(.full):not(.lab-history):not(.lab-detail){padding-inline:max(32px,calc(50% - 380px))}
+  #lab-modal .lab-strip img{max-height:140px}
+  .lab-columns{columns:2 380px;column-gap:32px}
+  .lab-columns h3{break-after:avoid}
+  .lab-columns .lab-strip,.lab-columns .lab-cells,.lab-columns p{break-inside:avoid}
+  .lab-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 16px;align-items:start}
+  .lab-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 24px}
+  #lab-modal .lab-table{max-height:calc(100vh - 230px)}

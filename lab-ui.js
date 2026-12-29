@@ -151,7 +151,7 @@ function card(e, picture, skip) {
     else if (e.s.missing) html += btn('open', 'وارد کردن عدد', 'main', e.i);
   }
   html += tipBlock(e) + '</div>';
-  return html + (skip ? btn('skip', 'متوجه نمی‌شوم؛ رد شود', 'lab-text', e.i) : '');
+  return skip ? '<div class="lab-cell">' + html + btn('skip', 'متوجه نمی‌شوم؛ رد شود', 'lab-text', e.i) + '</div>' : html;
 }
 var heading = function (title, count, color) { return '<h3 class="lab-heading c-' + color + '"><i></i>' + title + ' <small>' + count + '</small></h3>'; };
 function grouped(list) {
@@ -162,12 +162,12 @@ function grouped(list) {
 function startView() {
   var all = saved();
   var file = function (kind, text, attrs, cls) { return '<label class="' + cls + '">' + text + '<input type="file" class="lab-file" data-kind="' + kind + '" ' + attrs + '></label>'; };
-  return '<div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">هر آزمایش به زبان ساده توضیح داده می‌شود و موارد خارج از محدوده جدا نشان داده می‌شوند.</p>' +
+  return '<div class="lab-home"><div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">هر آزمایش به زبان ساده توضیح داده می‌شود و موارد خارج از محدوده جدا نشان داده می‌شوند.</p>' +
     file('camera', '📷 عکس گرفتن از برگه', 'accept="image/*" capture="environment"', 'lab-pick main') +
     '<div class="two">' + file('photo', '🖼 عکس از گالری', 'accept="image/*"', 'lab-pick') + file('pdf', '📄 فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick') + '</div>' +
     '<p class="soft lab-small">🔒 برگه روی همین گوشی خوانده می‌شود و ارسال نمی‌شود؛ نتیجه فقط با «ذخیره» می‌ماند. برای خواندن عکس، بار اول موتور خواندن (چند مگابایت) دانلود می‌شود.</p></div>' +
     btn('history', 'آزمایش‌های ذخیره‌شده (' + (all ? all.length : '؟') + ')', 'main lab-wide') +
-    '<div class="card"><h2>برای خواندن دقیق‌تر</h2><ol class="lab-tips"><li>برگه را صاف بگذارید و از روبه‌رو عکس بگیرید.</li><li>نور کافی باشد و سایه روی برگه نیفتد.</li><li>همهٔ سطرها و ستون‌ها داخل کادر باشند.</li></ol></div>';
+    '<div class="card"><h2>برای خواندن دقیق‌تر</h2><ol class="lab-tips"><li>برگه را صاف بگذارید و از روبه‌رو عکس بگیرید.</li><li>نور کافی باشد و سایه روی برگه نیفتد.</li><li>همهٔ سطرها و ستون‌ها داخل کادر باشند.</li></ol></div></div>';
 }
 function summaryCard(l) {
   var out = l.out.length, check = l.check.length, fine = l.fine.length, critical = l.all.some(function (e) { return e.s.critical; });
@@ -241,7 +241,7 @@ function drawModal() {
   if (!modal) { b.hidden = true; b.innerHTML = ''; return; }
   var scroll = b.firstChild && !modal.fresh ? b.firstChild.scrollTop : 0;
   modal.fresh = false;
-  b.innerHTML = '<div class="card lab-dialog' + (modal.full ? ' full' : '') + '" role="dialog" aria-modal="true">' + modal.draw() + '</div>';
+  b.innerHTML = '<div class="card lab-dialog' + (modal.full ? ' full' : '') + (modal.kind ? ' lab-' + modal.kind : '') + '" role="dialog" aria-modal="true">' + modal.draw() + '</div>';
   b.hidden = false;
   b.firstChild.scrollTop = scroll;
 }
@@ -317,13 +317,13 @@ function tiers(e) {
 }
 function details(i) {
   open({
-    fresh: true,
+    fresh: true, kind: 'detail',
     draw: function () {
       lists();
       var e = S.edits[i], s = e.s, t = e.row.test;
       var range = s.lo !== null && s.hi !== null ? 'محدوده: ' + ltr(e.low + ' – ' + e.high) : s.hi !== null ? 'محدوده: تا ' + ltr(e.high) : s.lo !== null ? 'محدوده: از ' + ltr(e.low) + ' به بالا' : '';
       var h = '<div class="c-' + s.color + '"><div class="lab-head"><span class="lab-name"><h2>' + esc(t.name) + '</h2><small>در برگه: ' + esc(ltr(e.row.written)) + '</small></span>' + pill(e) + '</div>' +
-        '<div class="lab-head"><span class="lab-big">' + shown(e) + '</span><span class="lab-name soft end">' + range + '</span></div>' + bars(e) + '</div>';
+        '<div class="lab-head"><span class="lab-big">' + shown(e) + '</span><span class="lab-name soft end">' + range + '</span></div>' + bars(e) + '</div><div class="lab-columns">';
       if (e.fromTable) h += '<p class="lab-tip">محدودهٔ عمومی است، نه محدودهٔ آزمایشگاه شما. واحد برگه را هم مقایسه کنید.</p>';
       h += '<h3 class="lab-section">سطر برگهٔ شما</h3>' + strip(e);
       if (s.critical) h += notice('خیلی دور از حد معمول است. همین امروز با پزشک تماس بگیرید.');
@@ -341,7 +341,7 @@ function details(i) {
         var cell = function (k, title) { return '<label>' + title + '<input class="lab-num" data-field="' + k + '" data-i="' + i + '" inputmode="decimal" dir="ltr" value="' + esc(e[k]) + '"></label>'; };
         h += '<h3 class="lab-section">اصلاح عدد یا محدوده</h3><div class="lab-cells">' + cell('value', 'نتیجه') + cell('low', 'از') + cell('high', 'تا') + '</div>';
       }
-      return h + disclaimer + btn('close', 'بستن', 'pill lab-wide');
+      return h + '</div>' + disclaimer + btn('close', 'بستن', 'pill lab-wide');
     }
   });
 }
@@ -440,13 +440,13 @@ function history() {
     return out;
   };
   var m = {
-    fresh: true,
+    fresh: true, kind: 'history',
     draw: function () {
       var all = saved();
       if (all === null) return '<h2>آزمایش‌های من</h2><p>فایل آزمایش‌ها خوانده نشد.</p>' + btn('close', 'بستن', 'pill lab-wide');
       var current = lab && all.find(function (x) { return x.key === lab; });
       if (!current) {
-        var h = '<h2>آزمایش‌های من</h2>' + (all.length ? '' : '<p class="soft">هنوز آزمایشی ذخیره نشده است.</p>');
+        var h = '<h2>آزمایش‌های من</h2>' + (all.length ? '' : '<p class="soft">هنوز آزمایشی ذخیره نشده است.</p>') + '<div class="lab-people">';
         people(all).forEach(function (g, i) {
           var openGroup = g.k in toggled ? toggled[g.k] : i === 0, t = g.tests;
           h += '<div class="card"><button type="button" class="lab-head" data-lab="person" data-i="' + i + '" aria-expanded="' + openGroup + '"><span class="lab-name"><b>👤 ' + esc(t[0].person) + '</b><small>' + t.length + ' آزمایش · آخرین: ' + t[0].date + '</small></span><span>' + (openGroup ? '▲' : '▼') + '</span></button>';
@@ -456,7 +456,7 @@ function history() {
           }).join('');
           h += '</div>';
         });
-        return h + btn('close', 'بستن', 'pill lab-wide');
+        return h + '</div>' + btn('close', 'بستن', 'pill lab-wide');
       }
       var rows = current.items.slice().sort(function (a, b) { return (a.mark === L.FINE) - (b.mark === L.FINE); }).map(function (it) {
         var sign = it.mark === L.LOW ? '🔻 ' : it.mark === L.HIGH ? '🔺 ' : it.mark === L.LOOK ? '● ' : '';
@@ -464,7 +464,7 @@ function history() {
         var more = [it.low || it.high ? 'محدوده ' + ltr(it.low) + ' تا ' + ltr(it.high) : '', before !== null ? 'قبلی: ' + ltr(before) : ''].filter(Boolean).join(' · ');
         return '<p class="' + (it.mark === L.FINE ? '' : 'red') + '">' + sign + esc(it.name) + ': ' + esc(it.value) + (more ? '<br><small class="soft">' + esc(more) + '</small>' : '') + '</p>';
       }).join('');
-      return '<h2>' + esc(current.person) + ' · ' + current.date + '</h2>' + (current.doctor ? '<p>پزشک: ' + esc(current.doctor) + '</p>' : '') + rows + '<p class="lab-summary">' + esc(current.summary) + '</p>' +
+      return '<h2>' + esc(current.person) + ' · ' + current.date + '</h2>' + (current.doctor ? '<p>پزشک: ' + esc(current.doctor) + '</p>' : '') + '<div class="lab-rows">' + rows + '</div><p class="lab-summary">' + esc(current.summary) + '</p>' +
         btn('send', 'فرستادن برای پزشک', 'main lab-wide') + btn('remove', removing ? 'برای حذف دوباره بزنید' : 'حذف', 'lab-text red') + btn('back', 'بازگشت', 'pill lab-wide');
     },
     person: function (i) { var g = people(saved())[i]; toggled[g.k] = !(g.k in toggled ? toggled[g.k] : i === 0); drawModal(); },

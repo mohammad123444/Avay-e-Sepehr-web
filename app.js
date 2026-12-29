@@ -223,9 +223,13 @@ function dayCard() {
   var d = dates(selected), list = C.occasions(selected, DATA), notes = notesOf(selected);
   var upcoming = Object.keys(state.notes).map(Number).filter(function (k) { return k >= today() && k !== selected; }).sort(function (a, b) { return a - b; })
     .reduce(function (all, k) { return all.concat(notesOf(k).filter(function (n) { return !n.done; }).map(function (n) { return [k, n]; })); }, []).slice(0, 4);
-  return '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div><div class="soft">' + d.g + ' · ' + d.h + '</div>' +
-    list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
-    '</div>' + (WIDE.matches || notes.length || upcoming.length ? '<div class="card"><h2>یادداشت و کارها</h2>' : '') +
+  var occ = list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('');
+  /* رایانه: فقط مناسبت‌های روز، بدون سه تاریخ */
+  var head = WIDE.matches ? '<div class="card"><h2>مناسبت‌های روز</h2>' + (occ || '<p class="soft">مناسبتی ثبت نشده است.</p>') : '<div class="card"><div class="row"><h2>' + WEEK[C.weekday(selected)] + ' ' + d.s + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div><div class="soft">' + d.g + ' · ' + d.h + '</div>' + occ;
+  head += '</div>';
+  var sj = C.d2j(selected);
+  var title = WIDE.matches ? '<div class="row"><h2>یادداشت و کارها · ' + WEEK[C.weekday(selected)] + ' ' + fa(sj.jd) + ' ' + MONTHS[sj.jm - 1] + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' : '<h2>یادداشت و کارها</h2>';
+  return head + (WIDE.matches || notes.length || upcoming.length ? '<div class="card">' + title : '') +
     (WIDE.matches ? '<form class="add"><input id="note" maxlength="200" placeholder="یادآوری تازه برای این روز" aria-label="متن یادآوری"><button type="submit">افزودن</button></form>' : '') +
     notes.map(function (n, i) {
       return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
@@ -1053,7 +1057,7 @@ function dropHold() { clearTimeout(hold); }
 document.addEventListener('pointerdown', function (e) {
   held = false; dropHold();
   var d = (tab === 'calendar' || tab === 'work') && e.target.closest('.month [data-day]');
-  if (!d) return;
+  if (!d || e.button > 0) return;
   var x = e.clientX, y = e.clientY;
   hold = setTimeout(function () { held = true; touch = null; (tab === 'work' ? openWork : openQuick)(+d.dataset.day); }, 600);
   document.onpointermove = function (m) { if (Math.abs(m.clientX - x) > 10 || Math.abs(m.clientY - y) > 10) dropHold(); };
@@ -1061,7 +1065,16 @@ document.addEventListener('pointerdown', function (e) {
 document.addEventListener('pointerup', function () { dropHold(); setTimeout(function () { held = false; }, 50); });
 document.addEventListener('pointercancel', dropHold);
 document.addEventListener('click', function (e) { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
-document.addEventListener('contextmenu', function (e) { if (e.target.closest('.month')) e.preventDefault(); });
+document.addEventListener('contextmenu', function (e) {
+  if (!e.target.closest('.month')) return;
+  e.preventDefault();
+  /* رایانه: کلیک راست روی روز همان کارِ نگه‌داشتن را می‌کند */
+  var d = window.DESKTOP && (tab === 'calendar' || tab === 'work') && e.target.closest('.month [data-day]');
+  if (!d || held) return;
+  dropHold();
+  if (e.button !== 2) held = true;
+  (tab === 'work' ? openWork : openQuick)(+d.dataset.day);
+});
 document.addEventListener('touchstart', function (e) { touch = e.target.closest('.month') && !e.target.closest('.startpick') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', function (e) {
   if (!touch) return;
