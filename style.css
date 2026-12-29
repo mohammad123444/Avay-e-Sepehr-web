@@ -388,3 +388,20 @@ nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}
 #calbox .calwarn{color:var(--red)}
 #calbox button:disabled{opacity:.5}
 .icsrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+
+/* رایانه و «نسخهٔ دسکتاپ» مرورگر؛ موبایل (حتی افقی) همان چیدمان قبلی را دارد */
+@media (min-width:900px) and (min-height:520px){
+  nav{inset-inline-start:18px;inset-inline-end:auto;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;width:104px;gap:6px;padding:8px}
+  nav button{flex:none;min-height:66px;font-size:13px}
+  main{box-sizing:border-box;max-width:none;margin:0;padding:24px 24px 32px;padding-inline-start:146px}
+  #view>*{max-width:760px;margin-inline:auto}
+  body[data-page=calendar] #view{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:18px;align-content:start;align-items:start;max-width:1280px;margin-inline:auto}
+  body[data-page=calendar] #view>*{grid-column:2;max-width:none;width:100%;box-sizing:border-box;min-width:0}
+  body[data-page=calendar] #view>.hero{grid-column:1/-1;margin-bottom:16px;padding:20px 28px;min-height:170px}
+  body[data-page=calendar] #view>:nth-child(2){grid-column:1;grid-row:2/span 8}
+  .hero .today-line{font-size:30px}
+  .hero .others{font-size:16px;margin-top:10px}
+  #toast{bottom:24px}
+}
+#alarmbox{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(8,10,35,.6);padding:20px}
+#alarmbox>div{background:var(--card);color:var(--text);border-radius:22px;padding:20px;width:100%;max-width:380px;max-height:80vh;overflow:auto;text-align:center}

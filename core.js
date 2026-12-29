@@ -231,7 +231,7 @@ function monthSummary(plan, jy, jm, today, isHoliday) {
 }
 
 /* جای خورشید از روی مکان و ساعت، همان SunMath برنامهٔ اندروید (آزیموت از شمال واقعی). */
-function sun(lat, lon, ms) {
+function sunAt(lat, lon, ms) {
   var R = Math.PI / 180, n = ms / 86400000 + 2440587.5 - 2451545;
   var g = fmod(357.528 + 0.9856003 * n, 360) * R;
   var L = (fmod(280.46 + 0.9856474 * n, 360) + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * R;
@@ -275,6 +275,6 @@ function declination(lat, lon, ms) {
 
 setHijriTable(BUILTIN);
 var api = { setHijriTable: setHijriTable, g2d: g2d, d2g: d2g, j2d: j2d, d2j: d2j, monthLength: monthLength, weekday: weekday, hijri: hijri, hijriToJdn: hijriToJdn,
-  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, sun: sun, declination: declination, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
+  occasions: occasions, prayer: prayer, minuteOfDay: minuteOfDay, qibla: qibla, distanceKm: distanceKm, sun: sunAt, declination: declination, workDay: workDay, monthSummary: monthSummary, fmod: fmod };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

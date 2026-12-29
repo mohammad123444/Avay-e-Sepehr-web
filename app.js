@@ -217,7 +217,7 @@ function dayCard() {
     list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('') +
     '</div>' + (notes.length || upcoming.length ? '<div class="card"><h2>یادداشت و کارها</h2>' : '') +
     notes.map(function (n, i) {
-      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
+      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
     }).join('') +
     (upcoming.length ? '<p class="soft gap">پیشِ رو</p>' + upcoming.map(function (x) {
       var j = C.d2j(x[0]);
@@ -702,7 +702,7 @@ function askTime(button) {
   if (next && next.className === 'icsrow') { next.remove(); return; }
   var box = document.createElement('div');
   box.className = 'icsrow';
-  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="09:00"></label><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button><button type="button" class="pill" data-gcal="' + button.dataset.ics + '">تقویم گوگل</button><span class="soft icsmsg" role="status"></span>';
+  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+button.dataset.ics].at || '09:00') + '"></label><button type="button" class="pill" data-alarm="' + button.dataset.ics + '">⏰ زنگ همین برنامه</button><button type="button" class="pill" data-outlook="' + button.dataset.ics + '">تقویم Outlook</button><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button><button type="button" class="pill" data-gcal="' + button.dataset.ics + '">تقویم گوگل</button><span class="soft icsmsg" role="status"></span>';
   row.after(box);
 }
 function icsFile(jdn, text, time) {
@@ -772,6 +772,83 @@ function googleCalendar(button) {
   window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(note.t) + '&dates=' + start + '/' + end, '_blank', 'noopener');
 }
 
+/* زنگ داخلی: تا وقتی برنامه یا زبانهٔ آن باز است کار می‌کند. ساعت و تاریخ، ساعتِ همین دستگاه است. */
+var audio = null, ringing = null;
+function unlockSound() {
+  var A = window.AudioContext || window.webkitAudioContext;
+  if (A && !audio) audio = new A();
+  if (audio && audio.state === 'suspended') audio.resume();
+}
+document.addEventListener('pointerdown', function () {
+  if (Object.keys(state.notes).some(function (k) { return notesOf(k).some(function (n) { return n.at && !n.rang; }); })) unlockSound();
+});
+function beep() {
+  if (!audio) return;
+  [0, 0.25, 0.5].forEach(function (d) {
+    var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d;
+    o.frequency.value = 880; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.2);
+  });
+}
+function setAlarm(button) {
+  var note = notesOf(selected)[+button.dataset.alarm], time = button.parentNode.querySelector('input').value.slice(0, 5);
+  if (!note || !/^\d\d:\d\d$/.test(time)) return;
+  var p = time.split(':'), g = C.d2g(selected);
+  if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
+  note.at = time; delete note.rang; note.done = false; save(); unlockSound();
+  if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
+  render();
+  toast('زنگ تنظیم شد. تا زمان زنگ، برنامه را باز نگه دارید.');
+}
+function checkAlarms() {
+  var now = new Date(), due = [];
+  var jdn = C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  [jdn - 1, jdn].forEach(function (k) {
+    notesOf(k).forEach(function (n) {
+      if (!n.at || n.rang || n.done) return;
+      var p = n.at.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (jdn - k), +p[0], +p[1]);
+      if (at <= now) { n.rang = true; due.push(n); }
+    });
+  });
+  if (due.length) { save(); ring(due); }
+}
+function ring(list) {
+  var box = document.getElementById('alarmbox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'alarmbox'; box.setAttribute('role', 'alertdialog');
+    box.innerHTML = '<div><h2>⏰ یادآوری</h2><div class="list"></div><button type="button" class="main" data-alarmstop="1">خاموش</button></div>';
+    document.body.appendChild(box);
+  }
+  list.forEach(function (n) {
+    var line = document.createElement('p'); line.textContent = n.at + ' — ' + n.t; box.querySelector('.list').appendChild(line);
+    try {
+      if (window.Notification && Notification.permission === 'granted') {
+        var options = { body: n.t, icon: 'icons/sepehr-180.png' };
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (r) { r.showNotification('یادآوری', options); });
+        else new Notification('یادآوری', options);
+      }
+    } catch (e) { /* اعلان در دسترس نیست */ }
+  });
+  clearInterval(ringing);
+  var count = 0;
+  beep(); ringing = setInterval(function () { beep(); if (++count >= 40) clearInterval(ringing); }, 1500);
+}
+function stopAlarm() {
+  clearInterval(ringing);
+  var box = document.getElementById('alarmbox');
+  if (box) box.remove();
+}
+setInterval(checkAlarms, 10000);
+setTimeout(checkAlarms, 1000);
+/* تقویم Outlook روی وب (حساب مایکروسافت) */
+function outlookCalendar(button) {
+  var note = notesOf(selected)[+button.dataset.outlook], time = button.parentNode.querySelector('input').value.slice(0, 5);
+  if (!note || !/^\d\d:\d\d$/.test(time)) return;
+  var p = time.split(':'), g = C.d2g(selected), start = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]);
+  window.open('https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=' + encodeURIComponent(note.t) +
+    '&startdt=' + start.toISOString() + '&enddt=' + new Date(start.getTime() + 900000).toISOString(), '_blank', 'noopener');
+}
+
 function exportFile() {
   var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
   var link = document.createElement('a');
@@ -784,7 +861,9 @@ function cleanNotes(all) {
   var out = {};
   Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
     if (!/^\d+$/.test(k) || !Array.isArray(all[k])) return;
-    var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { return { t: n.t.slice(0, 200), done: n.done === true }; });
+    var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { var x = { t: n.t.slice(0, 200), done: n.done === true };
+      if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; }
+      return x; });
     if (list.length) out[k] = list;
   });
   return out;
@@ -993,6 +1072,9 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
   else if (b.dataset.gcal) googleCalendar(b);
+  else if (b.dataset.alarm) setAlarm(b);
+  else if (b.dataset.outlook) outlookCalendar(b);
+  else if (b.dataset.alarmstop) stopAlarm();
   else if (b.id === 'gps') {
     if (!navigator.geolocation) { alert('موقعیت مکانی در دسترس نیست.'); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
