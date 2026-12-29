@@ -306,3 +306,19 @@ label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
 .month .day.today::after{background:conic-gradient(var(--text) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--text) 18%,transparent) 0)}
+
+/* آب‌وهوا */
+.wx-now{text-align:center}.wx-now>span{font-size:44px}.wx-now>b{display:block;font-size:52px;line-height:1.3}
+.wx-hours{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.wx-hours>div{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;background:var(--card2);border-radius:14px;padding:6px 0}
+.wx-hours i,.wx-day i,.wx-tiles i,.wx-tiles u{font-style:normal;font-size:12px;color:var(--soft);text-decoration:none;font-weight:400}
+.wx-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wx-tiles>div{display:flex;flex-direction:column;background:var(--card2);border-radius:14px;padding:9px 11px}
+.wx-tiles b{font-size:18px}
+.wx-aqi{display:inline-block;min-width:46px;text-align:center;border-radius:10px;color:#111;padding:2px 8px}
+.wx-day{border-top:1px solid var(--line)}
+.wx-day summary{display:grid;grid-template-columns:1fr 32px 40px 38px 38px;align-items:center;gap:4px;padding:8px 0;cursor:pointer;list-style:none}
+.wx-day summary::-webkit-details-marker{display:none}
+.wx-day summary em{font-style:normal;font-size:20px}
+.wx-day summary small{display:block;font-size:12px;color:var(--soft)}
+nav{gap:2px}nav button{min-width:0;padding-inline:0;font-size:11px}

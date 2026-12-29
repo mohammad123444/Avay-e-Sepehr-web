@@ -246,6 +246,8 @@ screens.prayer = function () {
     '<p class="soft gap">نسخهٔ وب اذان پخش نمی‌کند.</p></div>';
 };
 
+screens.weather = function () { return cityPicker() + '<div id="wx"></div>'; };
+
 var heading = null, listening = false;
 /* انحراف مغناطیسی ایران، تقریبی (درجه به شرق) */
 function declination() { var c = state.city; return c[3] === 'خارج از ایران' ? 0 : 4.8 + 0.25 * (c[1] - 35.7); }
@@ -392,6 +394,7 @@ function render() {
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
+  if (tab === 'weather') Weather.show(state.city);
   if (tab === 'calendar') { placeWheel(); if (opened.conv) convert(); }
 }
 var value = function (id) { return latin(document.getElementById(id).value.trim()); };
