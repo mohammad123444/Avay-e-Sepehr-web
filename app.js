@@ -225,7 +225,7 @@ function scene(code) {
   return '<div class="fx" aria-hidden="true">' + html + '</div>';
 }
 function hero() {
-  var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = C.occasions(now, DATA);
+  var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = occasionsOn(now);
   var chips = list.slice(0, 3).map(function (o) { return '<span' + (o.off ? ' class="off"' : '') + '>' + esc(o.title) + '</span>'; });
   var open = notesOf(now).filter(function (x) { return !x.done; }).length;
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
@@ -248,13 +248,13 @@ var WIDE = { matches: !!window.DESKTOP };
 /* رایانه: مناسبت‌های همان ماهی که در تقویم دیده می‌شود */
 function monthCard() {
   var mo = shownMonth(mainCal()), start = mo.start, len = mo.len, rows = '';
-  for (var d = 0; d < len; d++) C.occasions(start + d, DATA).forEach(function (o) {
+  for (var d = 0; d < len; d++) occasionsOn(start + d).forEach(function (o) {
     rows += '<button type="button" class="occ' + (o.off ? ' red' : '') + (start + d === selected ? ' on' : '') + '" data-jump="' + (start + d) + '"><em>' + fa(d + 1) + '</em><span>' + esc(o.title) + '</span></button>';
   });
   return '<div class="card month-occ"><h2>مناسبت‌های ' + mo.name + '</h2>' + (rows || '<p class="soft">مناسبتی ثبت نشده است.</p>') + '</div>';
 }
 function dayCard() {
-  var d = dates(selected), list = C.occasions(selected, DATA), notes = notesOf(selected);
+  var d = dates(selected), list = occasionsOn(selected), notes = notesOf(selected);
   var upcoming = Object.keys(state.notes).map(Number).filter(function (k) { return k >= today() && k !== selected; }).sort(function (a, b) { return a - b; })
     .reduce(function (all, k) { return all.concat(notesOf(k).filter(function (n) { return !n.done; }).map(function (n) { return [k, n]; })); }, []).slice(0, 4);
   var occ = list.map(function (o) { return '<div class="occ' + (o.off ? ' red' : '') + '">• ' + esc(o.title) + (o.off ? ' (تعطیل)' : '') + '</div>'; }).join('');
@@ -271,6 +271,43 @@ function dayCard() {
       return '<button class="link" data-jump="' + x[0] + '">' + dayName(x[0]) + ' · ' + esc(x[1].t) + '</button>';
     }).join('') : '') + (WIDE.matches || notes.length || upcoming.length ? '</div>' : '');
 }
+/* سالنماها: همان دسته‌بندی نسخهٔ اندروید */
+var ALMANACS = [['official', 'سالنمای رسمی و تعطیلات', 'عیدها و تعطیلی‌های رسمی'], ['holy', 'سالنمای مذهبی', 'ولادت‌ها، شهادت‌ها و مناسبت‌های قمری'], ['revolution', 'سالنمای انقلاب و دفاع مقدس', 'انقلاب، شهدا و نیروهای مسلح'], ['ancient', 'سالنمای جشن‌های ایرانی', 'جشن‌های کهن، یلدا و چهارشنبه‌سوری'], ['people', 'سالنمای مشاهیر', 'زادروز و درگذشت چهره‌ها'], ['culture', 'سالنمای فرهنگ و هنر', 'بزرگداشت‌ها، ادب، کتاب و هنر'], ['science', 'سالنمای علم و مشاغل', 'روز پزشک، معلم، مهندس و مانند آن'], ['nature', 'سالنمای محیط زیست و سلامت', 'طبیعت، آب، بهداشت و سلامت'], ['social', 'سالنمای خانواده و جامعه', 'خانواده، جوانان و روزهای اجتماعی'], ['world', 'سالنمای جهانی', 'مناسبت‌های میلادی و روزهای جهانی'], ['history', 'سالنمای تاریخ', 'رویدادهای تاریخی'], ['other', 'سایر مناسبت‌ها', 'آنچه در گروه‌های دیگر جا نمی‌گیرد']];
+var ALM_WORDS = {people: 'زادروز|درگذشت|زادهٔ|زاده', world: 'روز جهانی|هفته جهانی|هفتهٔ جهانی|بین المللی', ancient: 'جشن|یلدا|سده|چهارشنبه سوری|سیزده به در|زرتشت|مهرگان|تیرگان|سپندارمذگان|نوروز', revolution: 'انقلاب|شهادت|شهید|شهدا|شهدای|دفاع مقدس|امام خمینی|بسیج|سپاه|قیام|ارتش|نیروی دریایی|نیروی هوایی|نیروی زمینی|مقاومت|آزادسازی|آزادگان|استکبار|جانباز|عملیات|ولایت|بصیرت|تروریسم|خلیج فارس|سربازان گمنام|حماسهٔ|سلاح', science: 'پزشک|دندانپزشک|دندان پزشکی|دامپزشکی|داروساز|پرستار|ماما|مهندس|معلم|کارگر|خبرنگار|صنعت|صنعتی|معدن|فناوری|علم|علوم|پژوهش|آمار|آتش نشانی|اصناف|کشاورزی|ارتباطات|حمل و نقل|حمل ونقل|روابط عمومی|استاندارد|بانکداری|بیمه|وکیل|حسابدار|معماری|ریاضیات|بهره وری', nature: 'محیط زیست|زیستی|زمین پاک|آب|هوای پاک|درختکاری|طبیعت|منابع طبیعی|سلامت|سلامتی|بهداشت|سرطان|دیابت|ایدز|اهدای خون|دخانیات|مواد مخدر|تالاب|جنگل|حیات وحش', social: 'خانواده|مادر|پدر|زن|مرد|دختر|پسر|کودک|جوان|سالمند|سالمندان|معلولان|دانش آموز|دانشجو|دوستی|شادی|شادباش نویسی|حقوق بشر|صلح|جمعیت|ازدواج|تعاون|احسان|نیکوکاری|ولنتاین|سال تحصیلی', culture: 'ادب|ادبیات|شعر|نثر|بزرگداشت|هنر|هنرهای|سینما|تئاتر|کتاب|کتابخوانی|قلم|موسیقی|آواها|موزه|فرش|فرهنگ|زبان|خط|خوشنویسی|میراث|صنایع دستی|گردشگری|عکاسی', history: 'تأسیس|تاسیس|کشف|اختراع|فرمان|امضای|امضا|سقوط|کودتا|پایان|آغاز|ملی شدن|مشروطیت|زلزله|جنگ|استقلال|پیمان|قرارداد|بازگشت|حمله|اشغال|انحلال|افتتاح|پرتاب'};
+function almanacOf(o) {
+  if (o.off) return 'official';
+  if (o.kind === 'r') return 'holy';
+  var t = ' ' + o.title.replace(/\u200c/g, ' ').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[()\[\]«»،؛,.:\-–ـ]/g, ' ').trim().split(/\s+/).join(' ') + ' ';
+  var has = function (key) { return ALM_WORDS[key].split('|').some(function (w) { return t.indexOf(' ' + w + ' ') >= 0; }); };
+  if (has('people')) return 'people';
+  if (o.kind === 'g' || has('world')) return 'world';
+  return ['ancient', 'revolution', 'science', 'nature', 'social', 'culture', 'history'].filter(has)[0] || 'other';
+}
+function hiddenAlm() { return state.hiddenAlm || []; }
+/* مناسبت‌های دیدنی؛ رنگ تعطیلی و محاسبهٔ کار از فهرست کامل می‌آید */
+function occasionsOn(jdn) { return C.occasions(jdn, DATA).filter(function (o) { return hiddenAlm().indexOf(almanacOf(o)) < 0; }); }
+function almanacCard() {
+  var groups = {};
+  yearMonths().forEach(function (mo) {
+    for (var d = 0; d < mo.len; d++) C.occasions(mo.start + d, DATA).forEach(function (o) {
+      var id = almanacOf(o);
+      (groups[id] = groups[id] || []).push('<div class="occ' + (o.off ? ' red' : '') + '"><em>' + fa(d + 1) + ' ' + mo.name + '</em><span>' + esc(o.title) + '</span></div>');
+    });
+  });
+  var rows = ALMANACS.filter(function (a) { return groups[a[0]]; }).map(function (a) {
+    var id = 'alm-' + a[0];
+    return '<div class="alm"><input type="checkbox" data-alm="' + a[0] + '"' + (hiddenAlm().indexOf(a[0]) < 0 ? ' checked' : '') + ' aria-label="نمایش ' + a[1] + '">' +
+      '<details data-fold="' + id + '"' + (opened[id] ? ' open' : '') + '><summary>' + a[1] + '<small>' + a[2] + ' · ' + fa(groups[a[0]].length) + ' مناسبت</small></summary>' + groups[a[0]].join('') + '</details></div>';
+  }).join('');
+  return folded('alms', 'دسته‌بندی مناسبت‌ها', '<div class="row"><button type="button" class="pill" data-almset="all">نمایش همه</button><button type="button" class="pill" data-almset="official">فقط رسمی</button></div>' + rows);
+}
+document.addEventListener('change', function (e) {
+  var id = e.target.dataset && e.target.dataset.alm;
+  if (!id) return;
+  state.hiddenAlm = hiddenAlm().filter(function (x) { return x !== id; });
+  if (!e.target.checked) state.hiddenAlm.push(id);
+  save(); render();
+});
 function folded(id, title, body, open) {
   if (opened[id] === undefined) opened[id] = !!open;
   return '<details class="card" data-fold="' + id + '"' + (opened[id] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
@@ -281,7 +318,7 @@ function monthOccasions() {
   var rows = '';
   yearMonths().forEach(function (mo, index) {
     var m = index + 1, start = mo.start, len = mo.len;
-    for (var d = 0; d < len; d++) C.occasions(start + d, DATA).forEach(function (o) {
+    for (var d = 0; d < len; d++) occasionsOn(start + d).forEach(function (o) {
       var when = fa(d + 1) + ' ' + mo.name;
       rows += '<div class="occ' + (o.off ? ' red' : '') + '" data-m="' + m + '" data-q="' + esc(norm(when + o.title)) + '"><em>' + when + '</em><span>' + esc(o.title) + '</span></div>';
     });
@@ -348,7 +385,7 @@ document.addEventListener('input', function (e) {
 
 var screens = {};
 screens.calendar = function () {
-  var top = hero() + monthGrid(false), day = dayCard(), all = monthOccasions(),
+  var top = hero() + monthGrid(false), day = dayCard(), all = almanacCard() + monthOccasions(),
     conv = folded('conv', 'تبدیل تاریخ', '<label>تقویمِ تاریخی که دارید<select id="from">' + [['s', 'شمسی'], ['g', 'میلادی'], ['h', 'قمری']].map(function (o) { return '<option value="' + o[0] + '"' + (pick && pick.cal === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<div id="picker">' + pickerHtml() + '</div><div id="result"></div>');
   return WIDE.matches ? top + '<div class="cal-side"><div>' + day + '</div><div>' + monthCard() + '</div></div><div class="cal-tools">' + all + conv + '</div>' : top + day + all + conv;
@@ -622,7 +659,7 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : '') + '">' + html + '</section>' : html;
   };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۲.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
@@ -1267,6 +1304,7 @@ document.addEventListener('click', function (e) {
   else if (b.hasAttribute('data-workopen')) openWork(selected);
   else if (b.dataset.day) { selected = +b.dataset.day; render(); }
   else if (b.dataset.num) { numeric[b.dataset.num] = !numeric[b.dataset.num]; state.numeric = numeric; save(); render(); }
+  else if (b.dataset.almset) { state.hiddenAlm = b.dataset.almset === 'all' ? [] : ALMANACS.map(function (a) { return a[0]; }).filter(function (x) { return x !== 'official'; }); save(); render(); }
   else if (b.dataset.maincal) { state.mainCal = b.dataset.maincal; startText = null; pick = null; save(); shown = C.d2j(selected); render(); }
   else if (b.dataset.go) turnMonth(+b.dataset.go);
   else if (b.dataset.shift) { selected += +b.dataset.shift; shown = C.d2j(selected); render(); }
