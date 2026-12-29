@@ -590,7 +590,7 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : '') + '">' + html + '</section>' : html;
   };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱.۴</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱.۵</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
@@ -743,11 +743,15 @@ function askTime(button) {
   var i = button.dataset.ics;
   var pill = function (attr, label) { return '<button type="button" class="pill" data-' + attr + '="' + i + '">' + label + '</button>'; };
   var pick = function (name, label, list) { return '<label>' + label + ' <select data-opt="' + name + '">' + list.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label>'; };
-  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
-    pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) +
-    (isIOS() ? pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') + (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') + pill('icsgo', '📱 تقویم خود گوشی (با فایل)') + pill('gcal', '📅 ثبت در تقویم گوگل (بدون دانلود)') + pill('alarm', '⏰ زنگ همین برنامه (یک بار، وقتی برنامه باز است)') +
-    '<details><summary>زنگ زودتر و راه‌های دیگر</summary>' +
-    pick('before', 'زنگ (ثبت مستقیم گوگل یا فایل)', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], [1440, '۱ روز قبل']]) +
+  var head = function (t) { return '<h3>' + t + '</h3>'; };
+  box.innerHTML = '<div class="ics-fields"><label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
+    pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) + '</div>' +
+    head('ثبت در تقویم') + '<div class="ics-cals">' + pill('icsgo', '<b>📱</b>تقویم گوشی<small>با فایل</small>') + pill('gcal', '<b>📅</b>تقویم گوگل<small>بدون دانلود</small>') + '</div>' +
+    head('زنگ') + (isIOS() ? pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') +
+    (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') +
+    pill('alarm', '⏰ زنگ همین برنامه<small>یک بار، وقتی برنامه باز است</small>') +
+    '<details><summary>تنظیمات بیشتر</summary>' +
+    pick('before', 'زنگ زودتر (گوگل یا فایل)', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], [1440, '۱ روز قبل']]) +
     pill('outlook', 'تقویم Outlook') + '</details><span class="soft icsmsg" role="status"></span>';
   row.after(box);
   if (GOOGLE_CLIENT_ID) loadGoogle();
