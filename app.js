@@ -740,10 +740,19 @@ function askTime(button) {
   if (next && next.className === 'icsrow') { next.remove(); return; }
   var box = document.createElement('div');
   box.className = 'icsrow';
-  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+button.dataset.ics].at || '09:00') + '"></label><button type="button" class="pill" data-alarm="' + button.dataset.ics + '">⏰ زنگ همین برنامه</button><button type="button" class="pill" data-outlook="' + button.dataset.ics + '">تقویم Outlook</button><button type="button" class="pill" data-icsgo="' + button.dataset.ics + '">افزودن به تقویم</button><button type="button" class="pill" data-gcal="' + button.dataset.ics + '">تقویم گوگل</button><span class="soft icsmsg" role="status"></span>';
+  var i = button.dataset.ics;
+  var pill = function (attr, label) { return '<button type="button" class="pill" data-' + attr + '="' + i + '">' + label + '</button>'; };
+  var pick = function (name, label, list) { return '<label>' + label + ' <select data-opt="' + name + '">' + list.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label>'; };
+  box.innerHTML = '<label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
+    pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) +
+    (isIOS() ? pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') + (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') + pill('gcal', '📅 ثبت در تقویم گوگل (بدون دانلود)') + pill('alarm', '⏰ زنگ همین برنامه (یک بار، وقتی برنامه باز است)') +
+    '<details><summary>زنگ زودتر و راه‌های دیگر</summary>' +
+    pick('before', 'زنگ (ثبت مستقیم گوگل یا فایل)', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], [1440, '۱ روز قبل']]) +
+    pill('icsgo', 'تقویم گوشی (با فایل)') + pill('outlook', 'تقویم Outlook') + '</details><span class="soft icsmsg" role="status"></span>';
   row.after(box);
+  if (GOOGLE_CLIENT_ID) loadGoogle();
 }
-function icsFile(jdn, text, time) {
+function icsFile(jdn, text, time, repeat, before) {
   var two = function (n) { return ('0' + n).slice(-2); };
   /* ظهر UTCِ همان روز؛ شمارهٔ روز ژولیوسی ۲۴۴۰۵۸۸ برابر ۱ ژانویهٔ ۱۹۷۰ است */
   var d = new Date((jdn - 2440588) * 86400000 + 43200000);
@@ -761,19 +770,20 @@ function icsFile(jdn, text, time) {
   };
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Avaye Sepehr//FA', 'BEGIN:VEVENT',
     'UID:' + jdn + '-' + Date.now() + '@avaye-sepehr', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''),
-    'DTSTART:' + start, 'DURATION:PT15M', 'SUMMARY:' + clean,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + clean, 'TRIGGER:PT0S', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+    'DTSTART:' + start, 'DURATION:PT15M', 'SUMMARY:' + clean].concat(repeat ? ['RRULE:FREQ=' + repeat] : [], [
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + clean, 'TRIGGER:' + (+before ? '-PT' + +before + 'M' : 'PT0S'), 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR']).map(fold).join('\r\n') + '\r\n';
 }
 /* آیفون و آیپد (آیپدِ تازه خود را Mac معرفی می‌کند) */
 function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
 function installed() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
-function calendarSaid(button, text) { button.parentNode.querySelector('.icsmsg').textContent = text; }
+function calendarOpt(button, name) { return button.closest('.icsrow').querySelector('[data-opt="' + name + '"]').value; }
+function calendarSaid(button, text) { button.closest('.icsrow').querySelector('.icsmsg').textContent = text; }
 /* آیفون: در برنامهٔ نصب‌شده منوی اشتراک‌گذاری، در Safari خودِ فایل تقویم؛ بقیه: دانلود */
 function addToCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.icsgo], time = button.parentNode.querySelector('input').value;
+  var note = notesOf(selected)[+button.dataset.icsgo], time = button.closest('.icsrow').querySelector('input').value;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
-  var ics = icsFile(selected, note.t, time.slice(0, 5)), name = 'avaye-sepehr-reminder.ics';
+  var ics = icsFile(selected, note.t, time.slice(0, 5), calendarOpt(button, 'repeat'), calendarOpt(button, 'before')), name = 'avaye-sepehr-reminder.ics';
   var openData = function () {
     window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
     calendarSaid(button, 'اگر صفحهٔ تقویم باز نشد، دکمهٔ «تقویم گوگل» را بزنید.');
@@ -800,18 +810,89 @@ function addToCalendar(button) {
   setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
   calendarSaid(button, 'فایل ساخته شد. آن را باز کنید و «افزودن» را بزنید.');
 }
+/* لینک iCloud میان‌بر «زنگ سپهر» را اینجا بگذارید تا کاربران با یک دکمه نصبش کنند */
+var SHORTCUT_LINK = '';
+/* آیفون منوی فارسی ندارد؛ توضیح فارسی و نام منوها انگلیسی است */
+function shortcutHelp() {
+  var en = function (t) { return '<bdi dir="ltr"><b>' + t + '</b></bdi>'; };
+  var steps = [
+    'برنامهٔ ' + en('Shortcuts') + ' را باز کنید و ' + en('+') + ' را بزنید.',
+    'نام میان‌بر را دقیقاً «زنگ سپهر» بگذارید (' + en('Rename') + ').',
+    en('Add Action') + ' ← ' + en('Split Text') + '؛ ورودی آن ' + en('Shortcut Input') + ' و جداکننده ' + en('New Lines') + '.',
+    en('Get Item from List') + ' ← ' + en('First Item') + ' از ' + en('Split Text') + '.',
+    en('Get Dates from Input') + ' ← از مورد مرحلهٔ قبل.',
+    'دوباره ' + en('Get Item from List') + ' ← ' + en('Last Item') + ' از ' + en('Split Text') + '.',
+    en('Add New Reminder') + ' ← متن: مورد مرحلهٔ ۶؛ ' + en('Alert') + ': تاریخِ مرحلهٔ ۵.',
+    en('Done') + ' را بزنید. بار اول اگر اجازه خواست، ' + en('Allow') + ' را بزنید.'
+  ];
+  return '<details><summary>آموزش نصب میان‌بر (فقط یک بار)</summary>' +
+    (SHORTCUT_LINK ? '<p><a class="pill" href="' + SHORTCUT_LINK + '">نصب آماده</a> سپس ' + en('Add Shortcut') + ' را بزنید.</p><p>اگر نشد، دستی بسازید:</p>' : '') +
+    '<ol><li>' + steps.join('</li><li>') + '</li></ol></details>';
+}
+/* آیفون: میان‌بر «زنگ سپهر» (یک بار در برنامهٔ Shortcuts ساخته می‌شود) یادآور را می‌سازد. ورودی: خط اول تاریخ و ساعت، خط دوم متن */
+function iosShortcut(button) {
+  var note = notesOf(selected)[+button.dataset.short], time = button.closest('.icsrow').querySelector('input').value;
+  if (!note || !/^\d\d:\d\d/.test(time)) return;
+  var when = icsFile(selected, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{4})/)[1].replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/, '$1-$2-$3 $4:$5');
+  window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('زنگ سپهر') + '&input=text&text=' + encodeURIComponent(when + '\n' + note.t.replace(/\r?\n/g, ' '));
+  calendarSaid(button, 'اگر چیزی باز نشد، اول میان‌بر «زنگ سپهر» را بسازید.');
+}
+/* ثبت مستقیم در تقویم گوگل. شناسهٔ OAuth (نوع Web application) را بین دو گیومه بگذارید؛
+   تا خالی باشد، دکمه صفحهٔ آمادهٔ تقویم گوگل را باز می‌کند. */
+var GOOGLE_CLIENT_ID = '';
+var googleToken = null, googleUntil = 0;
+function loadGoogle() {
+  if (document.getElementById('gsi')) return;
+  var tag = document.createElement('script');
+  tag.id = 'gsi'; tag.src = 'https://accounts.google.com/gsi/client';
+  tag.onerror = function () { tag.remove(); };
+  document.head.appendChild(tag);
+}
+function googleSave(button, event) {
+  var say = function (text) { calendarSaid(button, text); };
+  var done = function (text) { button.disabled = false; say(text); };
+  var send = function () {
+    say('در حال ثبت…');
+    fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + googleToken, 'Content-Type': 'application/json' }, body: JSON.stringify(event)
+    }).then(function (r) {
+      if (r.status === 401) googleToken = null;
+      if (!r.ok) throw new Error(r.status);
+      say('✅ در تقویم گوگل ثبت شد.');
+    }).catch(function (e) { done('ثبت نشد (' + e.message + '). دوباره بزنید.'); });
+  };
+  button.disabled = true;
+  if (googleToken && Date.now() < googleUntil) return send();
+  if (!window.google || !google.accounts) { loadGoogle(); return done('اتصال به گوگل آماده نیست؛ چند ثانیه بعد دوباره بزنید.'); }
+  google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID, scope: 'https://www.googleapis.com/auth/calendar.events',
+    callback: function (r) {
+      if (!r.access_token || !google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/calendar.events')) return done('اجازهٔ تقویم داده نشد.');
+      googleToken = r.access_token; googleUntil = Date.now() + (r.expires_in - 60) * 1000; send();
+    },
+    error_callback: function () { done('ورود به گوگل کامل نشد.'); }
+  }).requestAccessToken({ prompt: '' });
+}
 /* راه دوم: صفحهٔ آمادهٔ رویداد در تقویم گوگل (اینترنت می‌خواهد) */
 function googleCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.gcal], time = button.parentNode.querySelector('input').value;
+  var note = notesOf(selected)[+button.dataset.gcal], time = button.closest('.icsrow').querySelector('input').value;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
   var start = icsFile(selected, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{6})/)[1];
   var end = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8), +start.slice(9, 11), +start.slice(11, 13) + 15))
     .toISOString().replace(/[-:]|\.\d+Z/g, '');
-  window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(note.t) + '&dates=' + start + '/' + end, '_blank', 'noopener');
+  if (GOOGLE_CLIENT_ID) {
+    var iso = function (v) { return v.replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/, '$1-$2-$3T$4:$5:$6'); };
+    var zone = Intl.DateTimeFormat().resolvedOptions().timeZone, repeat = calendarOpt(button, 'repeat');
+    var event = { summary: note.t, start: { dateTime: iso(start), timeZone: zone }, end: { dateTime: iso(end), timeZone: zone },
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: +calendarOpt(button, 'before') }] } };
+    if (repeat) event.recurrence = ['RRULE:FREQ=' + repeat];
+    return googleSave(button, event);
+  }
+  window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(note.t) + '&dates=' + start + '/' + end + (calendarOpt(button, 'repeat') ? '&recur=' + encodeURIComponent('RRULE:FREQ=' + calendarOpt(button, 'repeat')) : ''), '_blank', 'noopener');
 }
 
 /* زنگ داخلی: تا وقتی برنامه یا زبانهٔ آن باز است کار می‌کند. ساعت و تاریخ، ساعتِ همین دستگاه است. */
-var audio = null, ringing = null;
+var audio = null;
 function unlockSound() {
   var A = window.AudioContext || window.webkitAudioContext;
   if (A && !audio) audio = new A();
@@ -820,20 +901,55 @@ function unlockSound() {
 document.addEventListener('pointerdown', function () {
   if (Object.keys(state.notes).some(function (k) { return notesOf(k).some(function (n) { return n.at && !n.rang; }); })) unlockSound();
 });
-function beep() {
+function ringSeconds() {
+  var v = 0;
+  try { v = +localStorage.getItem('avaye-ringsec'); } catch (e) { /* ذخیره در دسترس نیست */ }
+  return v >= 1 && v <= 600 ? v : 60;
+}
+/* همهٔ بوق‌ها از پیش زمان‌بندی می‌شوند تا کند شدن زبانهٔ پنهان مدت زنگ را به هم نزند */
+var bell = null;
+function silence() { if (bell) { bell.disconnect(); bell = null; } }
+function playBell(seconds) {
+  silence();
   if (!audio) return;
-  [0, 0.25, 0.5].forEach(function (d) {
-    var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d;
-    o.frequency.value = 880; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.2);
-  });
+  audio.resume();
+  bell = audio.createGain(); bell.connect(audio.destination);
+  for (var t = 0; t < seconds; t += 0.25) {
+    if (Math.round(t * 4) % 6 > 2) continue; /* سه بوق و مکث */
+    var o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t;
+    o.frequency.value = 880; g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+    o.connect(g); g.connect(bell); o.start(at); o.stop(at + 0.2);
+  }
+}
+/* پنجرهٔ کوچکِ همیشه‌رو (Chrome و Edge دسکتاپ): روی برنامه‌های دیگر می‌ماند و تایپ را قطع نمی‌کند */
+var floating = null;
+function floatShow(title, text, ringingNow) {
+  if (!floating || floating.closed) return;
+  var doc = floating.document, body = doc.body;
+  body.textContent = ''; body.dir = 'rtl';
+  body.style.cssText = 'margin:0;padding:12px;height:100vh;box-sizing:border-box;text-align:center;font:16px Tahoma,sans-serif;color:#fff;background:' + (ringingNow ? '#c62828' : '#4a3f8f');
+  [['h3', title], ['p', text]].forEach(function (x) { var el = doc.createElement(x[0]); el.textContent = x[1]; body.appendChild(el); });
+  if (ringingNow) {
+    var stop = doc.createElement('button'); stop.textContent = 'خاموش'; stop.style.cssText = 'font:inherit;padding:8px 32px';
+    stop.onclick = stopAlarm; body.appendChild(stop);
+  }
+}
+function floatOpen(text) {
+  var pip = window.documentPictureInPicture;
+  if (!pip) return;
+  var ready = function () { floatShow('⏰ زنگ آماده است', text + ' — این پنجره را نبندید', false); };
+  if (floating && !floating.closed) return ready();
+  pip.requestWindow({ width: 300, height: 180 }).then(function (w) { floating = w; ready(); }).catch(function () { toast('پنجرهٔ همیشه‌رو باز نشد.'); });
 }
 function setAlarm(button) {
-  var note = notesOf(selected)[+button.dataset.alarm], time = button.parentNode.querySelector('input').value.slice(0, 5);
+  var note = notesOf(selected)[+button.dataset.alarm], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
   if (!note || !/^\d\d:\d\d$/.test(time)) return;
+  var sec = button.closest('.icsrow').querySelector('[data-sec]');
+  if (sec) { try { localStorage.setItem('avaye-ringsec', Math.min(600, Math.max(1, Math.round(+sec.value) || 60))); } catch (e) { /* ذخیره نشد */ } }
   var p = time.split(':'), g = C.d2g(selected);
   if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
   note.at = time; delete note.rang; note.done = false; save(); unlockSound();
+  floatOpen(time + ' — ' + note.t);
   if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
   render();
   toast('زنگ تنظیم شد. تا زمان زنگ، برنامه را باز نگه دارید.');
@@ -867,20 +983,22 @@ function ring(list) {
       }
     } catch (e) { /* اعلان در دسترس نیست */ }
   });
-  clearInterval(ringing);
-  var count = 0;
-  beep(); ringing = setInterval(function () { beep(); if (++count >= 40) clearInterval(ringing); }, 1500);
+  playBell(ringSeconds());
+  floatShow('⏰ یادآوری', list.map(function (n) { return n.at + ' — ' + n.t; }).join('، '), true);
 }
 function stopAlarm() {
-  clearInterval(ringing);
+  silence();
+  if (floating && !floating.closed) floating.close();
   var box = document.getElementById('alarmbox');
   if (box) box.remove();
 }
-setInterval(checkAlarms, 10000);
+/* زمان‌سنج در Worker: در زبانهٔ پنهان کند نمی‌شود */
+try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)']))).onmessage = checkAlarms; }
+catch (e) { setInterval(checkAlarms, 10000); }
 setTimeout(checkAlarms, 1000);
 /* تقویم Outlook روی وب (حساب مایکروسافت) */
 function outlookCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.outlook], time = button.parentNode.querySelector('input').value.slice(0, 5);
+  var note = notesOf(selected)[+button.dataset.outlook], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
   if (!note || !/^\d\d:\d\d$/.test(time)) return;
   var p = time.split(':'), g = C.d2g(selected), start = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]);
   window.open('https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=' + encodeURIComponent(note.t) +
@@ -1135,6 +1253,7 @@ document.addEventListener('click', function (e) {
   else if (b.id === 'update') forceUpdate();
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
+  else if (b.dataset.short) iosShortcut(b);
   else if (b.dataset.gcal) googleCalendar(b);
   else if (b.dataset.alarm) setAlarm(b);
   else if (b.dataset.outlook) outlookCalendar(b);
