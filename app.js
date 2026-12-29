@@ -343,6 +343,10 @@ screens.work = function () {
     '<label class="check"><input type="checkbox" id="holidays"' + (p.offOnHolidays ? ' checked' : '') + '>تعطیلات رسمی تعطیل</label><button class="main gap" id="apply">ثبت برنامه</button>', !p.enabled);
 };
 
+screens.lab = function () {
+  return window.LabUI ? LabUI.html() : '<div class="card"><p>این بخش روی این مرورگر اجرا نمی‌شود. گوشی یا مرورگر را به‌روز کنید.</p></div>';
+};
+
 screens.more = function () {
   var theme = function (v, t) { return '<option value="' + v + '"' + (v === state.theme ? ' selected' : '') + '>' + t + '</option>'; };
   var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -352,7 +356,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۶.۴</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۷.۰</p>';
 };
 
 function applyTheme() {
@@ -470,7 +474,7 @@ function applyPlan() {
   stages = null; startText = null; save(); render();
 }
 function exportFile() {
-  var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state })], { type: 'application/json' });
+  var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
   var link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = 'avaye-sepehr-backup.json';
@@ -495,6 +499,7 @@ function restore(text) {
   state = Object.assign(fresh(), d);
   state.notes = cleanNotes(d.notes);
   if (['auto', 'light', 'dark'].indexOf(state.theme) < 0) state.theme = 'auto';
+  if (window.LabUI && Array.isArray(o.lab)) LabUI.restore(o.lab);
   save(); render();
 }
 
@@ -757,7 +762,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!had || updating) { had = true; return; }
     updating = true;
-    var busy = !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    var busy = (window.LabUI && LabUI.busy()) || !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (busy) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); else location.reload();
   });
 }
