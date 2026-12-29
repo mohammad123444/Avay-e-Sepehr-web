@@ -133,7 +133,7 @@ function view(r, at) {
         '<p class="soft">' + (TEXT[d.code] || '') + (d.wind !== null ? ' · باد تا ' + whole(d.wind) + ' km/h' : '') + ' · طلوع ' + hhmm(d.sunrise) + ' · غروب ' + hhmm(d.sunset) + '</p>' + '</details>';
     }).join('') + '</div>';
   /* رایانه: عکسِ بزرگ کنارِ روزهای آینده، سپس ساعتی و جزئیات در تمام عرض */
-  if (root.matchMedia && root.matchMedia('(min-width:900px) and (min-height:520px)').matches) return warn + '<div class="wx-top">' + now + week + '</div>' + hourly + '<div class="wx-bottom">' + detail + '<div>' + air + sun + '</div></div>';
+  if (root.DESKTOP) return warn + '<div class="wx-top">' + now + week + '</div>' + hourly + '<div class="wx-bottom">' + detail + '<div>' + air + sun + '</div></div>';
   return warn + now + hourly + detail + air + sun + week;
 }
 
@@ -188,7 +188,7 @@ function paint(box) {
   var p = root.CityPhoto.get(current.key, current.city[0], draw);
   if (!p) return;
   var veil = 'color-mix(in srgb,var(--card) 70%,transparent)';
-  if (root.matchMedia && root.matchMedia('(min-width:900px) and (min-height:520px)').matches) veil = 'transparent 30%,rgba(5,10,30,.82)';
+  if (root.DESKTOP) veil = 'transparent 30%,rgba(5,10,30,.82)';
   else veil = veil + ',' + veil;
   card.classList.add('has-photo');
   card.style.background = 'linear-gradient(' + veil + '),url("' + p.data + '") center/cover';

@@ -210,8 +210,7 @@ function hero() {
     (n ? '<div class="next"><span>تا <em id="next-name" style="font-style:normal">' + n.name + '</em> · ' + esc(state.city[0]) + '</span><b id="left">' + span(n.left) + '</b></div>' : '') + '</section>';
 }
 /* چیدمان رایانه؛ همان شرطِ style.css */
-var WIDE = window.matchMedia ? matchMedia('(min-width:900px) and (min-height:520px)') : { matches: false };
-if (WIDE.addEventListener) WIDE.addEventListener('change', function () { render(); });
+var WIDE = { matches: !!window.DESKTOP };
 /* رایانه: مناسبت‌های همان ماهی که در تقویم دیده می‌شود */
 function monthCard() {
   var start = C.j2d(shown.jy, shown.jm, 1), len = C.monthLength(shown.jy, shown.jm), rows = '';
@@ -459,7 +458,7 @@ screens.qibla = function () {
   var turn = function (a) { return ' transform="rotate(' + a + ' 130 130)"'; };
   for (var a = 0; a < 360; a += 5) marks += '<line class="tick' + (a % 30 ? '' : ' big') + '" x1="130" y1="17" x2="130" y2="' + (a % 30 ? 22 : 27) + '"' + turn(a) + '/>';
   for (var n = 30; n < 360; n += 30) if (n % 90) marks += '<text class="deg" x="130" y="38"' + turn(n) + '>' + fa(n) + '</text>';
-  var wide = window.matchMedia && matchMedia('(min-width:900px) and (min-height:520px)').matches;
+  var wide = WIDE.matches;
   [['شمال', 'ش', 130, 43], ['شرق', 'ق', 213, 130], ['جنوب', 'ج', 130, 217], ['غرب', 'غ', 47, 130]].forEach(function (x, i) {
     marks += '<text class="card-dir' + (i ? '' : ' north') + (wide ? '' : ' one') + '" x="' + (wide ? x[2] : 130) + '" y="' + (wide ? x[3] : 47) + '"' + (wide ? '' : turn(i * 90)) + '>' + x[wide ? 0 : 1] + '</text>';
   });
@@ -588,7 +587,7 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : '') + '">' + html + '</section>' : html;
   };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۴.۷.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۰.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
@@ -895,7 +894,7 @@ function forceUpdate() {
       return Promise.all(keys.filter(function (k) { return /^avaye-\d/.test(k); }).map(function (k) { return caches.delete(k); }));
     }) : null;
     return Promise.all([sw, files]).then(function () {
-      return Promise.all(['./', 'index.html', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
+      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
     }).then(function () { location.reload(); });
   }).catch(function () { toast('اتصال برقرار نشد؛ بعداً دوباره امتحان کنید.'); });
 }
