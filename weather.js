@@ -1,7 +1,7 @@
 /* آب‌وهوا: همان منبع و همان روشِ ترکیبِ WeatherData.kt در نسخهٔ اندروید (Open-Meteo، سه مدل). */
 (function (root) {
 'use strict';
-var STORE = 'avaye-weather', FRESH = 3 * 3600000;
+var STORE = 'avaye-weather', FRESH = 15 * 60000, STALE = 3 * 3600000, SKIP = 2 * 60000;
 var W = { ecmwf_ifs025: 0.5, icon_seamless: 0.3, gfs_seamless: 0.2 }, MODELS = Object.keys(W);
 var WEEK = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
 var TEXT = { 0: 'آسمان صاف', 1: 'تقریباً صاف', 2: 'نیمه‌ابری', 3: 'ابری', 45: 'مه', 48: 'مه یخ‌زده', 51: 'نم‌نم باران ضعیف', 53: 'نم‌نم باران', 55: 'نم‌نم باران شدید', 56: 'نم‌نم باران یخ‌زده', 57: 'نم‌نم باران یخ‌زده',
@@ -151,7 +151,7 @@ function address(lat, lon) {
 }
 var memory = {}, busy = {}, failed = {}, current = null, expired = 0;
 /* پس از برگشتن به برنامه، دادهٔ قدیمی‌تر از یک دقیقه دوباره گرفته می‌شود */
-function expire() { expired = Date.now() - 60000; failed = {}; }
+function expire() { expired = Date.now() - SKIP; failed = {}; }
 function stored() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 function keep(key, data) {
   memory[key] = data;
@@ -166,7 +166,7 @@ function draw() {
   var key = current.key, data = memory[key] || stored()[key];
   var open = [].map.call(box.querySelectorAll('details'), function (d) { return d.open; });
   var note = busy[key] ? 'در حال دریافت آب‌وهوا…' : failed[key] ? (data ? 'به‌روزرسانی انجام نشد؛ آخرین اطلاعات ذخیره‌شده نمایش داده می‌شود.' : 'دریافت آب‌وهوا ممکن نشد. اینترنت را بررسی کنید.') : '';
-  box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data ? view(data.report, data.at) : '') +
+  box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data && !busy[key] && Date.now() - data.at > STALE ? '<div class="card"><p class="red">این اطلاعات بیش از سه ساعت قدیمی است.</p></div>' : '') + (data ? view(data.report, data.at) : '') + (data && data.report.station ? '<p class="soft center">✈️ اندازه‌گیری فرودگاه ' + data.report.station + ' (' + fa(data.report.km) + ' کیلومتر)</p>' : '') +
     (busy[key] ? '' : '<button class="main" data-wx="refresh">به‌روزرسانی</button>') +
     '<p class="soft center gap">' + (data ? 'آخرین دریافت: ' + new Date(data.at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) + '<br>' : '') + 'داده: Open-Meteo.com (CC BY 4.0) · برآورد مدل هواشناسی</p>';
   box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; fill(d); });
@@ -192,42 +192,98 @@ function get(url) {
   var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
   return fetch(url, { signal: stop.signal }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).finally(function () { clearTimeout(timer); });
 }
-/* پس از هر بار ساخت صفحه صدا زده می‌شود */
-function show(city, force) {
-  var key = city[1].toFixed(4) + ',' + city[2].toFixed(4);
-  current = { key: key, city: city };
-  var data = memory[key] || stored()[key];
+/* مثل نسخهٔ اصلی: هر درخواست یک بار و هر مکان تا سه بار دوباره امتحان می‌شود */
+/* گزارش فرودگاه‌ها؛ همان داده و همان قاعدهٔ نسخهٔ اصلی (WeatherMetar) */
+var METAR = 'https://raw.githubusercontent.com/mohammad123444/download-Avay-e.Sepehr/metar-data/metar.json';
+var COVER = { CLR: 0, SKC: 0, FEW: 18, SCT: 43, BKN: 75, OVC: 100, OVX: 100 };
+function has(v) { return typeof v === 'number' && isFinite(v); }
+function station(list, lat, lon, elev) {
+  var R = Math.PI / 180, newest = {};
+  list.forEach(function (r) { if (!newest[r.icaoId] || r.obsTime > newest[r.icaoId].obsTime) newest[r.icaoId] = r; });
+  return Object.keys(newest).map(function (k) {
+    var r = newest[k];
+    var c = Math.sin(lat * R) * Math.sin(r.lat * R) + Math.cos(lat * R) * Math.cos(r.lat * R) * Math.cos((r.lon - lon) * R);
+    return { r: r, km: Math.acos(Math.max(-1, Math.min(1, c))) * 6371 };
+  }).filter(function (x) {
+    return x.km <= 60 && has(x.r.temp) && Date.now() / 1000 - x.r.obsTime <= 6000 && !(has(elev) && has(x.r.elev) && Math.abs(elev - x.r.elev) > 300);
+  }).sort(function (a, b) { return a.km - b.km; })[0];
+}
+function measure(report, found) {
+  if (!found) return report;
+  var r = found.r, n = report.now, was = n.temp;
+  var covers = (r.clouds || []).map(function (l) { return COVER[l.cover]; }).filter(has);
+  var cloud = covers.length ? Math.max.apply(null, covers) : has(COVER[r.cover]) ? COVER[r.cover] : null;
+  if (cloud === null && /\b(CAVOK|NSC|NCD)\b/.test((r.rawOb || '') + ' ' + (r.cover || ''))) cloud = Math.min(has(n.cloud) ? n.cloud : 25, 25);
+  var w = (r.wxString || '').split(' ').filter(function (x) { return x.indexOf('VC') !== 0; }).join(' ');
+  var wmo = /TS/.test(w) ? 95 : /SN|SG/.test(w) ? 73 : /SH/.test(w) && /RA/.test(w) ? 80 : /RA/.test(w) ? 61 : /DZ/.test(w) ? 51 : /FG/.test(w) ? 45 : null;
+  n.temp = r.temp;
+  if (has(n.feels)) n.feels += r.temp - was;
+  if (has(r.dewp)) {
+    var e = function (x) { return Math.exp(17.625 * x / (243.04 + x)); };
+    n.dew = r.dewp;
+    n.humidity = Math.max(1, Math.min(100, Math.round(100 * e(r.dewp) / e(r.temp))));
+  }
+  if (cloud !== null) n.cloud = cloud;
+  if (has(r.wspd)) n.wind = r.wspd * 1.852;
+  if (has(r.wgst)) n.gust = r.wgst * 1.852;
+  if (has(r.wdir)) n.dir = r.wdir;
+  if (has(r.altim)) n.pressure = r.altim;
+  n.code = wmo !== null ? wmo : byCloud(n.code >= 51 ? 3 : n.code, cloud);
+  var bias = Math.abs(r.temp - was) <= 10 ? r.temp - was : 0;
+  report.hours.slice(0, 6).forEach(function (h, i) { h.temp += bias * (1 - i / 6); });
+  report.station = r.icaoId; report.km = Math.round(found.km);
+  return report;
+}
+var done = {};
+function keyOf(city) { return city[1].toFixed(4) + ',' + city[2].toFixed(4); }
+function load(city, force) {
+  var key = keyOf(city), data = memory[key] || stored()[key];
   /* پس از خطا تا یک دقیقه خودکار دوباره نمی‌پرسد */
   var wait = failed[key] && Date.now() - failed[key] < 60000;
-  if (!busy[key] && (force || (!wait && (!data || Date.now() - data.at > FRESH || data.at < expired)))) {
-    busy[key] = true;
-    delete failed[key];
-    var urls = address(city[1], city[2]);
-    Promise.all([get(urls[0]), get(urls[1]).catch(function () { return null; })])
-      .then(function (a) { keep(key, { at: Date.now(), report: parse(a[0], a[1]) }); })
-      .catch(function () { failed[key] = Date.now(); })
-      .then(function () { delete busy[key]; draw(); });
+  if (busy[key]) return;
+  if (!force && (wait || (data && Date.now() - data.at <= FRESH && !(data.at < expired)))) return;
+  busy[key] = true;
+  delete failed[key];
+  var urls = address(city[1], city[2]);
+  var twice = function (u) { return get(u).catch(function () { return get(u); }); };
+  (function attempt(n) {
+    Promise.all([twice(urls[0]), get(urls[1]).catch(function () { return null; }), get(METAR + '?t=' + Math.floor(Date.now() / 300000)).catch(function () { return []; })])
+      .then(function (a) {
+        var report = parse(a[0], a[1]);
+        try { report = measure(report, station(a[2], city[1], city[2], a[0].elevation)); } catch (e) { /* گزارش فرودگاه خراب است؛ همان پیش‌بینی می‌ماند */ }
+        keep(key, { at: Date.now(), report: report }); finish();
+      })
+      .catch(function () {
+        if (n < 2 && !document.hidden) return setTimeout(function () { attempt(n + 1); }, (n + 1) * 3000);
+        failed[key] = Date.now(); finish();
+      });
+  })(0);
+  function finish() {
+    delete busy[key]; draw();
+    var waiting = done[key]; delete done[key];
+    if (waiting && !failed[key]) waiting();
   }
+}
+/* پس از هر بار ساخت صفحه صدا زده می‌شود */
+function show(city, force) {
+  current = { key: keyOf(city), city: city };
+  load(city, force);
   draw();
 }
+/* همهٔ مکان‌ها با هم تازه می‌شوند */
+function all(cities, force) { cities.forEach(function (c) { load(c, force); }); draw(); }
 if (root.document) {
   document.addEventListener('click', function (e) { if (e.target.closest('[data-wx="refresh"]') && current) show(current.city, true); });
   document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('wx-day')) fill(e.target); }, true);
 }
 /* هوای همین ساعت برای آسمانِ سربرگ؛ از همان نسخهٔ ذخیره‌شده، و اگر کهنه بود یک بار تازه می‌شود */
 function sky(city, ready) {
-  var key = city[1].toFixed(4) + ',' + city[2].toFixed(4), data = memory[key] || stored()[key];
-  if ((!data || Date.now() - data.at > FRESH || data.at < expired) && !busy[key] && !(Date.now() - failed[key] < 600000)) {
-    busy[key] = true;
-    var urls = address(city[1], city[2]);
-    Promise.all([get(urls[0]), get(urls[1]).catch(function () { return null; })])
-      .then(function (a) { delete failed[key]; keep(key, { at: Date.now(), report: parse(a[0], a[1]) }); delete busy[key]; ready(); })
-      .catch(function () { failed[key] = Date.now(); delete busy[key]; });
-  }
+  var key = keyOf(city), data = memory[key] || stored()[key];
+  if (!data || Date.now() - data.at > FRESH || data.at < expired) { done[key] = ready; load(city, false); }
   if (!data || Date.now() - data.at > 6 * 3600000) return null;
   var hour = new Date(Date.now() + data.report.offset * 1000).toISOString().slice(0, 13);
   var now = data.report.hours.filter(function (h) { return h.t.slice(0, 13) === hour; })[0];
   return now ? now.code : null;
 }
-root.Weather = { sky: sky, show: show, expire: expire, parse: parse, view: view };
+root.Weather = { sky: sky, show: show, expire: expire, all: all, parse: parse, view: view };
 })(typeof window !== 'undefined' ? window : globalThis);

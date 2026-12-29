@@ -456,7 +456,7 @@ screens.more = function () {
     return '<' + tag + ' class="set" ' + attrs + '><i>' + ic + '</i><span><b>' + title + '</b><small>' + sub + '</small></span>' + (end || '<em>‹</em>') + '</' + tag + '>';
   };
   var group = function (name, body) { return '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>'; };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۳.۹.۵</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۳.۹.۷</p></div></header>' +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
@@ -955,7 +955,15 @@ function inUse() {
 }
 var timers = [], asleep = false;
 var compassEvent = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
-function startClocks() { if (!timers.length) timers = [setInterval(tickDay, 30000), setInterval(tickLeft, 1000)]; }
+function startClocks() { if (!timers.length) timers = [setInterval(tickDay, 30000), setInterval(tickLeft, 1000), setInterval(tickWeather, 60000)]; }
+/* آب‌وهوا مثل نسخهٔ اصلی: هنگام باز شدن، و تا وقتی برنامه باز است هر ربع ساعت، همهٔ مکان‌ها */
+var weatherRun = 0;
+function freshWeather(force) {
+  if (!window.Weather) return;
+  weatherRun = Date.now();
+  Weather.all(SLOTS.map(function (n, i) { return place(i); }).filter(Boolean), force);
+}
+function tickWeather() { if (!document.hidden && Date.now() - weatherRun >= 15 * 60000) freshWeather(true); }
 function sleep() {
   asleep = true;
   timers.forEach(clearInterval); timers = [];
@@ -967,6 +975,7 @@ function wake() {
   startClocks();
   if (listening) { heading = null; window.addEventListener(compassEvent, onOrientation); }
   if (window.Weather) Weather.expire();
+  freshWeather(false);
   if (!inUse()) render();
   refreshCalendar();
   checkUpdate();
@@ -975,7 +984,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 window.addEventListener('pagehide', sleep);
 window.addEventListener('pageshow', function (e) { if (e.persisted) wake(); });
 window.addEventListener('online', wake);
-if (!document.hidden) startClocks();
+if (!document.hidden) { startClocks(); if (window.Weather) Weather.expire(); freshWeather(false); }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 render();
 })();
