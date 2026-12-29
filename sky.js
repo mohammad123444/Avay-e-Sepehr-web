@@ -409,7 +409,7 @@ function moving(d) {
   ].forEach(function (p) { var h = helio(p[2]); list.push(eq(p[0], [h[0] - earth[0], h[1] - earth[1], h[2] - earth[2]], p[1], 'سیاره')); });
   return list;
 }
-var box, video, canvas, ctx, stream, frame, S;
+var box, video, canvas, ctx, stream, frame, S, lastFix = 0;
 var fa = function (n) { return String(n).replace(/\d/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[c]; }); };
 function caught() { try { return JSON.parse(localStorage.getItem('sky-caught')) || []; } catch (e) { return []; } }
 
@@ -489,7 +489,7 @@ function visible() {
   var by = function (n) { return S.bodies.filter(function (b) { return b.name === n; })[0]; };
   var up = function (b) { return b && b.v[2] > .09; };
   var sun = by('خورشید'), day = sun && sun.v[2] > -.1; /* تا وقتی آسمان روشن است ستاره‌ای دیده نمی‌شود */
-  var first = (day ? [sun] : [sun, by('ماه')]).filter(up);
+  var first = (day && !S.cal ? [sun] : [sun, by('ماه')]).filter(up);
   var rest = S.bodies.filter(function (b) {
     if (!up(b) || b.name === 'خورشید' || b.name === 'ماه') return false;
     if (day) return false;
@@ -547,10 +547,10 @@ function close() {
 }
 function open(btn) {
   if (box) return;
-  S = { lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: 0, ios: null, note: '', cam: '', name: '' };
+  S = { lat: +btn.dataset.lat, lon: +btn.dataset.lon, decl: +btn.dataset.decl, sensor: null, look: [180, 30], fix: lastFix, ios: null, note: '', cam: '', name: '' };
   box = document.createElement('div'); box.id = 'skyhunt';
   box.innerHTML = '<video autoplay playsinline muted></video><canvas></canvas><div class="top"><select aria-label="هدف"></select><button data-s="close">بستن</button></div>' +
-    '<div class="bottom"><p></p><button data-s="cam" hidden>تلاش دوباره برای دوربین</button><button data-s="align">هدف را وسط دایره آورده‌ام (تنظیم قطب‌نما)</button></div>';
+    '<div class="bottom"><p></p><button data-s="cam" hidden>تلاش دوباره برای دوربین</button><button data-s="setup">🌙 تنظیم دقیق با ماه و GPS (اختیاری)</button><button data-s="align" hidden>هدف را وسط دایره آورده‌ام (تنظیم قطب‌نما)</button></div>';
   document.body.appendChild(box);
   video = box.querySelector('video'); canvas = box.querySelector('canvas'); ctx = canvas.getContext('2d');
   var listen = function () { EVENTS.forEach(function (n) { window.addEventListener(n, onTurn); }); };
@@ -561,9 +561,27 @@ function open(btn) {
   retry.onclick = camera; camera();
   box.querySelector('select').onchange = function () { S.name = this.value; S.since = 0; };
   box.querySelector('[data-s=close]').onclick = close;
-  box.querySelector('[data-s=align]').onclick = function () {
+  var setup = box.querySelector('[data-s=setup]'), ok = box.querySelector('[data-s=align]');
+  /* مرحلهٔ اختیاری: موقعیت دقیق از GPS، و اصلاح قطب‌نما با دیدن ماه */
+  setup.onclick = function () {
+    var mine = box;
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) {
+      if (box !== mine) return;
+      S.lat = p.coords.latitude; S.lon = p.coords.longitude; sky(); options();
+    }, function () {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 600000 });
+    var moon = S.bodies.filter(function (b) { return b.name === 'ماه' && b.v[2] > .09; })[0];
+    S.cal = true; S.since = 0;
+    if (moon) S.name = 'ماه';
+    options(); box.querySelector('select').value = S.name;
+    setup.hidden = true; ok.hidden = false;
+    ok.textContent = moon ? 'ماهِ واقعی وسط دایره است؛ تأیید' : 'ماه پیدا نیست؛ هدفِ پرنوری که می‌شناسید را وسط دایره بیاورید و بزنید';
+  };
+  ok.onclick = function () {
     var b = target(), F = axes()[2]; if (!b) return;
     S.fix += (Math.atan2(F[0], F[1]) - Math.atan2(b.v[0], b.v[1])) / D;
+    lastFix = S.fix; S.cal = false; S.since = 0;
+    ok.hidden = true; setup.hidden = false; setup.textContent = '✓ تنظیم شد؛ هدف را انتخاب کنید (تنظیم دوباره)';
+    options();
   };
   var last;
   canvas.onpointerdown = function (e) { last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); };
