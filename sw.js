@@ -1,5 +1,5 @@
 /* برنامه بدون اینترنت هم باز می‌شود. با هر تغییر فایل‌ها شمارهٔ زیر را بالا ببرید. */
-const CACHE = 'avaye-3.8.5';
+const CACHE = 'avaye-3.8.6';
 /* موتور خواندن برگه (Tesseract) پس از اولین دانلود می‌ماند، حتی با به‌روزرسانی */
 const OCR = 'avaye-ocr-5';
 const FILES = ['./', 'index.html', 'style.css', 'vazirmatn.woff2', 'data.js', 'fal.js', 'hafez.webp', 'core.js', 'app.js', 'weather.js', 'sky.js', 'manifest.webmanifest', 'lab.css', 'lab-catalog.js', 'lab-core.js', 'lab-reader.js', 'lab-ui.js', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'jbig2.wasm', 'openjpeg.wasm', 'icons/sepehr-180.png', 'icons/sepehr-512.png'];

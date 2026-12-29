@@ -6,7 +6,7 @@ var MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'م�
 var HMONTHS = ['محرم', 'صفر', 'ربیع‌الاول', 'ربیع‌الثانی', 'جمادی‌الاول', 'جمادی‌الثانی', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذی‌القعده', 'ذی‌الحجه'];
 var GMONTHS = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'];
 var WEEK = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
-var SHIFTS = { morning: 'صبح‌کار', day: 'روزکار', evening: 'عصرکار', night: 'شب‌کار' };
+var SHIFTS = { morning: 'صبح‌کار', day: 'روزکار', office: 'اداری', evening: 'عصرکار', night: 'شب‌کار' };
 var ZONES = { 'کابل': 'Asia/Kabul', 'بغداد': 'Asia/Baghdad', 'دبی': 'Asia/Dubai', 'باکو': 'Asia/Baku', 'استانبول': 'Europe/Istanbul', 'آنکارا': 'Europe/Istanbul',
   'دهلی': 'Asia/Kolkata', 'اسلام‌آباد': 'Asia/Karachi', 'جاکارتا': 'Asia/Jakarta', 'قاهره': 'Africa/Cairo', 'لندن': 'Europe/London', 'پاریس': 'Europe/Paris',
   'برلین': 'Europe/Berlin', 'استکهلم': 'Europe/Stockholm', 'تورنتو': 'America/Toronto', 'نیویورک': 'America/New_York', 'لس‌آنجلس': 'America/Los_Angeles', 'سیدنی': 'Australia/Sydney' };
@@ -73,7 +73,7 @@ function monthGrid(withWork) {
   }
   return html + '</div>' + (withWork ? '<div class="legend"><span style="--c:var(--work)">کاری</span><span style="--c:var(--leave)">مرخصی و ماموریت</span></div>' : '') + '</div>';
 }
-var SHORT = { morning: 'صبح', day: 'روز', evening: 'عصر', night: 'شب' }, LEAVE = { entitled: 'مرخصی', sick: 'استعلاجی', bonus: 'ارفاقی', mission: 'ماموریت', sport: 'ورزشی' };
+var SHORT = { morning: 'صبح', day: 'روز', office: 'اداری', evening: 'عصر', night: 'شب' }, LEAVE = { entitled: 'مرخصی', sick: 'استعلاجی', bonus: 'ارفاقی', mission: 'ماموریت', sport: 'ورزشی' };
 function notesOf(jdn) { return (state.notes && state.notes[jdn]) || []; }
 
 /* تاریخ و ساعتِ همین لحظه در شهرِ انتخاب‌شده */
@@ -368,7 +368,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۵</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۶</p>';
 };
 
 function applyTheme() {
