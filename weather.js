@@ -1,7 +1,7 @@
 /* آب‌وهوا: همان منبع و همان روشِ ترکیبِ WeatherData.kt در نسخهٔ اندروید (Open-Meteo، سه مدل). */
 (function (root) {
 'use strict';
-var STORE = 'avaye-weather', FRESH = 30 * 60000;
+var STORE = 'avaye-weather', FRESH = 3 * 3600000;
 var W = { ecmwf_ifs025: 0.5, icon_seamless: 0.3, gfs_seamless: 0.2 }, MODELS = Object.keys(W);
 var WEEK = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
 var TEXT = { 0: 'آسمان صاف', 1: 'تقریباً صاف', 2: 'نیمه‌ابری', 3: 'ابری', 45: 'مه', 48: 'مه یخ‌زده', 51: 'نم‌نم باران ضعیف', 53: 'نم‌نم باران', 55: 'نم‌نم باران شدید', 56: 'نم‌نم باران یخ‌زده', 57: 'نم‌نم باران یخ‌زده',
@@ -129,12 +129,18 @@ function view(r, at) {
     '<div class="card"><h2>پیش‌بینی ' + fa(days.length) + ' روز آینده</h2>' + days.map(function (d, i) {
       var p = d.date.split('-'), dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
       var label = i === 0 ? 'امروز' : i === 1 ? 'فردا' : WEEK[dt.getUTCDay()];
-      var own = r.hours.filter(function (h) { return h.t.slice(0, 10) === d.date && h.t.slice(0, 13) >= hour; });
-      return '<details class="wx-day"><summary><span>' + label + '<small>' + dt.toLocaleDateString('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'UTC' }) + '</small></span><em>' + emoji(d.code, true) + '</em><i>' + (d.rain >= 20 ? whole(d.rain) + '٪' : '') + '</i><b>' + deg(d.max) + '</b><span class="soft">' + deg(d.min) + '</span></summary>' +
-        '<p class="soft">' + (TEXT[d.code] || '') + (d.wind !== null ? ' · باد تا ' + whole(d.wind) + ' km/h' : '') + ' · طلوع ' + hhmm(d.sunrise) + ' · غروب ' + hhmm(d.sunset) + '</p>' + (own.length ? strip(own) : '') + '</details>';
+      return '<details class="wx-day" data-date="' + d.date + '"><summary><span>' + label + '<small>' + dt.toLocaleDateString('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'UTC' }) + '</small></span><em>' + emoji(d.code, true) + '</em><i>' + (d.rain >= 20 ? whole(d.rain) + '٪' : '') + '</i><b>' + deg(d.max) + '</b><span class="soft">' + deg(d.min) + '</span></summary>' +
+        '<p class="soft">' + (TEXT[d.code] || '') + (d.wind !== null ? ' · باد تا ' + whole(d.wind) + ' km/h' : '') + ' · طلوع ' + hhmm(d.sunrise) + ' · غروب ' + hhmm(d.sunset) + '</p>' + '</details>';
     }).join('') + '</div>';
 }
 
+function fill(box) {
+  var data = current && (memory[current.key] || stored()[current.key]);
+  if (!data || !box.open || box.querySelector('.wx-hours')) return;
+  var hour = new Date(Date.now() + data.report.offset * 1000).toISOString().slice(0, 13);
+  var own = data.report.hours.filter(function (h) { return h.t.slice(0, 10) === box.dataset.date && h.t.slice(0, 13) >= hour; });
+  if (own.length) box.insertAdjacentHTML('beforeend', strip(own));
+}
 function address(lat, lon) {
   var at = '?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) + '&timezone=auto';
   return ['https://api.open-meteo.com/v1/forecast' + at +
@@ -161,7 +167,7 @@ function draw() {
   box.innerHTML = (note ? '<div class="card"><p class="soft">' + note + '</p></div>' : '') + (data ? view(data.report, data.at) : '') +
     (busy[key] ? '' : '<button class="main" data-wx="refresh">به‌روزرسانی</button>') +
     '<p class="soft center gap">' + (data ? 'آخرین دریافت: ' + new Date(data.at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) + '<br>' : '') + 'داده: Open-Meteo.com (CC BY 4.0) · برآورد مدل هواشناسی</p>';
-  box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; });
+  box.querySelectorAll('details').forEach(function (d, i) { d.open = !!open[i]; fill(d); });
 }
 function get(url) {
   var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
@@ -187,7 +193,7 @@ function show(city, force) {
 }
 if (root.document) {
   document.addEventListener('click', function (e) { if (e.target.closest('[data-wx="refresh"]') && current) show(current.city, true); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && current && document.getElementById('wx')) show(current.city); });
+  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('wx-day')) fill(e.target); }, true);
 }
 root.Weather = { show: show, parse: parse, view: view };
 })(typeof window !== 'undefined' ? window : globalThis);

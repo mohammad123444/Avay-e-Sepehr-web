@@ -358,7 +358,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۷.۱</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۱</p>';
 };
 
 function applyTheme() {
@@ -395,6 +395,10 @@ function render() {
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
   if (tab === 'weather') Weather.show(state.city);
+  if (tab !== 'qibla' && listening) {
+    window.removeEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOrientation);
+    listening = false; heading = null; aligned = false;
+  }
   if (tab === 'calendar') { placeWheel(); if (opened.conv) convert(); }
 }
 var value = function (id) { return latin(document.getElementById(id).value.trim()); };
