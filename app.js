@@ -117,6 +117,28 @@ function orb(sky, jdn) {
   var lit = 'M30 6 A' + r + ' ' + r + ' 0 0 ' + (wax ? 1 : 0) + ' 30 54 A' + (Math.abs(k) * r).toFixed(1) + ' ' + r + ' 0 0 ' + ((k > 0) === wax ? 0 : 1) + ' 30 6';
   return '<svg class="orb" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="#fff" opacity=".13"/><path d="' + lit + '" fill="#f6edd0"/></svg>';
 }
+/* آسمانِ سربرگ مثل نسخهٔ اصلی: خورشید و ماه از راست وارد و از چپ خارج می‌شوند و هوا دیده می‌شود */
+function orbits() {
+  var now = cityNow(), t = timesOf(now.jdn), out = { sun: null, moon: null };
+  if (!t) return out;
+  var at = function (k) { return 'left:calc(' + (88 - 76 * k).toFixed(1) + '% - 21px);top:' + (58 - 50 * Math.sin(Math.PI * k)).toFixed(0) + 'px'; };
+  var k = (now.h - t.sunrise) / (t.sunset - t.sunrise);
+  if (k >= 0 && k <= 1) out.sun = at(k);
+  /* طلوعِ ماه تقریبی است: ماهِ نو همراه خورشید، و هر شب حدود ۵۰ دقیقه دیرتر */
+  var age = (C.hijri(now.jdn).hd - 1) / 29.5, m = C.fmod(now.h - t.sunrise - age * 24, 24) / 12;
+  if (m <= 1) out.moon = at(m);
+  return out;
+}
+function scene(code) {
+  var o = orbits(), html = '', i;
+  var wet = code !== null && code >= 51, snow = wet && ((code >= 71 && code <= 77) || code === 85 || code === 86);
+  var clouds = code === null || code === 0 ? 0 : code === 1 ? 1 : code === 2 ? 2 : 4;
+  if (o.moon) html += orb('night', today()).replace('class="orb"', 'class="orb moon" style="' + o.moon + '"');
+  if (o.sun) html += orb('day', today()).replace('class="orb"', 'class="orb sun" style="' + o.sun + '"');
+  for (i = 0; i < clouds; i++) html += '<div class="cloud" style="top:' + (6 + i * 34) + 'px;animation-duration:' + (50 + i * 13) + 's;animation-delay:-' + (i * 19 + 12) + 's"><i></i></div>';
+  if (wet) for (i = 0; i < (snow ? 18 : 24); i++) html += '<b class="' + (snow ? 'flake' : 'drop') + '" style="left:' + (i * 37 % 100) + '%;animation-delay:-' + (i * 0.23).toFixed(2) + 's;animation-duration:' + (snow ? 4 + i % 4 : 0.8 + (i % 4) / 10) + 's"></b>';
+  return '<div class="fx" aria-hidden="true">' + html + '</div>';
+}
 function hero() {
   var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = C.occasions(now, DATA);
   var chips = list.slice(0, 3).map(function (o) { return '<span' + (o.off ? ' class="off"' : '') + '>' + esc(o.title) + '</span>'; });
@@ -126,7 +148,9 @@ function hero() {
   var date = function (key, words, y, m, d, cls) {
     return '<button type="button" class="' + cls + '" data-num="' + key + '">' + (numeric[key] ? '<bdi dir="ltr">' + fa(y + '/' + two(m) + '/' + two(d)) + '</bdi>' : words) + '</button>';
   };
-  return '<section class="hero sky-' + sky + '"><div class="today-line">امروز ' + WEEK[C.weekday(now)] + ' ' + date('s', dates(now).s, j.jy, j.jm, j.jd, 'main-date') + '</div>' +
+  var code = Weather.sky(state.city, function () { if (tab === 'calendar' && !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); });
+  var grey = code !== null && code >= 3 ? ' grey' : '';
+  return '<section class="hero sky-' + sky + grey + '">' + scene(code) + '<div class="today-line">امروز ' + WEEK[C.weekday(now)] + ' ' + date('s', dates(now).s, j.jy, j.jm, j.jd, 'main-date') + '</div>' +
     '<div class="others">' + date('h', dates(now).h, h.hy, h.hm, h.hd, '') + date('g', dates(now).g, g.gy, g.gm, g.gd, '') + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
     (n ? '<div class="next"><span>تا <em id="next-name" style="font-style:normal">' + n.name + '</em> · ' + esc(state.city[0]) + '</span><b id="left">' + span(n.left) + '</b></div>' : '') + '</section>';
 }
@@ -379,7 +403,7 @@ screens.more = function () {
     '<div class="card"><h2>پشتیبان‌گیری</h2><p class="soft">اطلاعات فقط روی همین گوشی است. گاهی پشتیبان بگیرید.</p><button class="main gap" id="export">گرفتن فایل پشتیبان</button><label class="filebtn">بازیابی از فایل پشتیبان<input type="file" id="import" accept=".json,application/json"></label></div>' +
     (standalone ? '' : '<div class="card"><h2>نصب روی صفحهٔ اصلی</h2>' + (installEvent ? '<button class="main gap" id="install">نصب برنامه</button>' :
       ios ? '<p>در Safari دکمهٔ اشتراک‌گذاری را بزنید و «Add to Home Screen» را انتخاب کنید.</p>' : '<p>از منوی ⋮ مرورگر «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزنید.</p>') + '</div>') +
-    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۸</p>';
+    '<p class="soft center">آوای سپهر · نسخهٔ وب ۳.۸.۹</p>';
 };
 
 function applyTheme() {
@@ -848,6 +872,10 @@ setInterval(function () {
   var typing = document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName);
   if (seen && seen !== mark && !typing) { seen = mark; render(); return; }
   seen = mark;
+  if (new Date().getSeconds() === 0) {
+    var o = orbits();
+    ['sun', 'moon'].forEach(function (name) { var e = document.querySelector('.fx .' + name); if (e && o[name]) e.setAttribute('style', o[name]); });
+  }
   el.textContent = span(n.left);
   document.getElementById('next-name').textContent = n.name;
 }, 1000);

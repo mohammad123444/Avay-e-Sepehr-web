@@ -212,5 +212,20 @@ if (root.document) {
   document.addEventListener('click', function (e) { if (e.target.closest('[data-wx="refresh"]') && current) show(current.city, true); });
   document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('wx-day')) fill(e.target); }, true);
 }
-root.Weather = { show: show, parse: parse, view: view };
+/* هوای همین ساعت برای آسمانِ سربرگ؛ از همان نسخهٔ ذخیره‌شده، و اگر کهنه بود یک بار تازه می‌شود */
+function sky(city, ready) {
+  var key = city[1].toFixed(4) + ',' + city[2].toFixed(4), data = memory[key] || stored()[key];
+  if ((!data || Date.now() - data.at > FRESH) && !busy[key] && !(Date.now() - failed[key] < 600000)) {
+    busy[key] = true;
+    var urls = address(city[1], city[2]);
+    Promise.all([get(urls[0]), get(urls[1]).catch(function () { return null; })])
+      .then(function (a) { delete failed[key]; keep(key, { at: Date.now(), report: parse(a[0], a[1]) }); delete busy[key]; ready(); })
+      .catch(function () { failed[key] = Date.now(); delete busy[key]; });
+  }
+  if (!data || Date.now() - data.at > 6 * 3600000) return null;
+  var hour = new Date(Date.now() + data.report.offset * 1000).toISOString().slice(0, 13);
+  var now = data.report.hours.filter(function (h) { return h.t.slice(0, 13) === hour; })[0];
+  return now ? now.code : null;
+}
+root.Weather = { sky: sky, show: show, parse: parse, view: view };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -196,8 +196,7 @@ button{transition:transform .15s}button:active{transform:scale(.92)}
 @media (prefers-reduced-motion:no-preference){
   #view.enter>*{animation:rise .45s cubic-bezier(.2,.8,.3,1) backwards}
   #view.enter>:nth-child(2){animation-delay:.07s}#view.enter>:nth-child(n+3){animation-delay:.14s}
-  .hero{animation:sky 10s ease-in-out infinite alternate}
-  #view.enter>.hero{animation:rise .45s backwards,sky 10s ease-in-out infinite alternate}
+  #view.enter>.hero{animation:rise .45s backwards}
 }
 @keyframes rise{from{opacity:0;transform:translateY(16px) scale(.98)}}
 @keyframes sky{to{background-position:100% 100%}}
@@ -310,6 +309,23 @@ label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .weekhours{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .weekhours label{font-size:13px;text-align:center}
 .weekhours input{text-align:center;padding-inline:4px}
+
+/* آسمانِ سربرگ */
+.hero.grey{background:linear-gradient(165deg,#36425a,#5d6c84 60%,#7d8a9d)}
+.hero.grey.sky-night{background:linear-gradient(165deg,#10141f,#272e42 60%,#3b4358)}
+.hero.grey::after{display:none}
+.hero>.fx{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;direction:ltr}
+.hero .fx .orb{position:absolute;width:42px;height:42px}
+.hero.grey .fx .orb{opacity:.35}
+.fx .cloud{position:absolute;left:0;width:100%;animation:drift linear infinite}
+.fx .cloud i{display:block;width:86px;height:28px;border-radius:30px;background:#fff;opacity:.3;position:relative}
+.fx .cloud i::after{content:"";position:absolute;left:18px;top:-15px;width:42px;height:42px;border-radius:50%;background:inherit}
+@keyframes drift{from{transform:translateX(100%)}to{transform:translateX(-30%)}}
+.fx .drop,.fx .flake{position:absolute;top:-14px;animation:fall linear infinite}
+.fx .drop{width:1.5px;height:12px;background:#cfe6ff;opacity:.65}
+.fx .flake{width:5px;height:5px;border-radius:50%;background:#fff;opacity:.85}
+@keyframes fall{to{transform:translate(-14px,240px)}}
+@media (prefers-reduced-motion:reduce){.fx .cloud,.fx .drop,.fx .flake{animation:none}.fx .drop,.fx .flake{display:none}}
 
 /* آب‌وهوا */
 .wx-places{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
