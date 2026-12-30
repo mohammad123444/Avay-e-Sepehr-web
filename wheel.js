@@ -38,12 +38,11 @@ function layout() {
   });
 }
 
-/* اگر صفحهٔ فعال پشت منو باشد، منو فقط به اندازهٔ لازم می‌چرخد */
+/* منوی صفحهٔ فعال همیشه به اول منو (سمت راست) می‌آید */
 function reveal(b) {
   var items = list(), n = items.length, i = items.indexOf(b);
   if (i < 0 || n <= SHOW) return;
-  var d = offset(i, n);
-  if (Math.abs(d) > 2) pos = Math.round(pos + d - (d > 0 ? 2 : -2));
+  pos = Math.round(pos + offset(i, n) + 2);
 }
 
 function update() {
@@ -70,20 +69,24 @@ nav.addEventListener('pointerup', end);
 nav.addEventListener('pointercancel', end);
 /* کشیدن، دکمه‌ای را باز نکند */
 nav.addEventListener('click', function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+/* لمس دوبارهٔ منوی فعال (مثلاً بعد از چرخاندن) آن را به اول برمی‌گرداند */
+nav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b === active) { reveal(b); layout(); } });
 /* دکمهٔ «بیشتر» و مانند آن با صفحه‌کلید */
 nav.addEventListener('focusin', function (e) { if (!drag && e.target.matches(':focus-visible')) { reveal(e.target); layout(); } });
 
 nav.classList.add('spin');
 new MutationObserver(update).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 window.addEventListener('resize', layout);
-active = nav.querySelector('button.on'); /* هنگام بازشدن، منو از پرکاربردها نچرخد */
 update();
 
 /* هنگام بازشدن، منو یک دور آرام می‌چرخد تا همه دیده شوند و دوباره به پرکاربردها برمی‌گردد؛ با لمس منو می‌ایستد */
 var timer = null, left = list().length;
+/* این چرخش معرفی فقط در اولین باز شدن برنامه است */
+var SPUN = 'avaye-menu-spun';
+try { if (localStorage.getItem(SPUN)) left = 0; else localStorage.setItem(SPUN, '1'); } catch (e) { left = 0; }
 function stop() { clearTimeout(timer); left = 0; nav.classList.remove('auto'); }
 function turn() {
-  if (left <= 0) return stop();
+  if (left <= 0) { stop(); if (active) reveal(active); return layout(); }
   left--; pos++; layout();
   timer = setTimeout(turn, 1300);
 }

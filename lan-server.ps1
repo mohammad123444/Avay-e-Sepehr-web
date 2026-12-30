@@ -63,8 +63,8 @@ function Serve($c) {
 
 $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Any), $Port
 $listener.Start()
-Write-Host "Server is running. Keep this window open. Open on other computers:"
-[Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | ForEach-Object { Write-Host "  http://$($_):$Port/desktop.html" }
+Write-Host "Server is running. Keep this window open. Type this address in the app:"
+[Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notlike '169.254.*' } | ForEach-Object { Write-Host "  $_    (or open http://$($_):$Port/desktop.html#lan )" }
 $clients = New-Object Collections.ArrayList
 while ($true) {
   while ($listener.Pending()) { [void]$clients.Add(@{ c = $listener.AcceptTcpClient(); t = Get-Date }) }

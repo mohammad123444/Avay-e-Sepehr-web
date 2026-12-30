@@ -207,7 +207,6 @@ function open(join) {
 }
 /* در موبایل مثل بقیهٔ صفحه‌ها باز می‌شود: منوی پایین می‌ماند و «اشتراکی» فعال است */
 function mark(on) {
-  if (window.DESKTOP) return;
   document.body.classList.toggle('sh-on', on);
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', on ? !!b.dataset.shared : b.dataset.tab === document.body.dataset.page); });
 }
@@ -443,7 +442,7 @@ function submitted(e) {
 }
 
 /* ورود از «بیشتر» و از پیوند دعوت (#join=…) */
-document.addEventListener('click', function (e) { if (e.target.closest('#sh-open, [data-shared]')) open(); });
+document.addEventListener('click', function (e) { if (e.target.closest('[data-shared]')) { if (window.Lan && location.port === '8080') { close(); window.Lan.open(); } else open(); } });
 function fromLink() {
   var m = /#join=(ys1\.[A-Za-z0-9_.-]+)/.exec(location.hash);
   if (!m) return;

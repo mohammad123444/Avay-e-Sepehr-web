@@ -20,6 +20,23 @@ function notify(j) {
   el.textContent = '🔔 یادآوری تازه از ' + fresh[0].by + ': ' + fresh[0].title; el.hidden = false;
   setTimeout(function () { el.hidden = true; }, 8000);
 }
+var SERVER = location.protocol === 'http:' && location.port === '8080';
+/* «192.168.1.5» (با رقم فارسی یا انگلیسی) را به نشانی کامل تبدیل می‌کند */
+function address(v) {
+  v = String(v || '').replace(/[۰-۹٠-٩]/g, function (d) { return d.charCodeAt(0) & 15; })
+    .replace(/[٫،,]/g, '.').replace(/\s/g, '').replace(/^https?:\/\//i, '').split(/[\/#?]/)[0].replace(/:8080$/, '');
+  return /^(\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.local)?)$/i.test(v) ? v : '';
+}
+/* مرورگر از صفحهٔ امن (https) اجازهٔ درخواست به شبکهٔ داخلی نمی‌دهد؛ پس خودِ صفحهٔ سرور باز می‌شود */
+function connect(v) { location.href = 'http://' + v + ':8080/desktop.html#lan'; }
+function saved() { return get('avaye-lan-ip') || address(window.LAN_SERVER); }
+function connectCard() {
+  var ip = saved();
+  if (SERVER) return '<div class="card"><p>سرور پاسخ نمی‌دهد. پنجرهٔ سرور روی رایانه باز باشد.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
+  return '<div class="card">' + (ip ? btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '<p>سرور: <b dir="ltr">' + esc(ip) + '</b></p>' : '') +
+    '<form data-f="ip">' + field(ip ? 'تغییر نشانی سرور' : 'نشانی سرور (فقط بار اول)', '<input name="v" dir="ltr" inputmode="decimal" placeholder="192.168.1.5" required>') + '<button class="main">اتصال</button></form>' +
+    '<p>روی رایانه فایل «راه‌اندازی» را یک بار اجرا کنید؛ عدد را نشان می‌دهد.</p></div>';
+}
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
 
 function api(path, body) {
@@ -41,7 +58,7 @@ var btn = function (act, label, id, cls) { return '<button type="button" class="
 function draw() {
   last = JSON.stringify([online, db]);
   var body = '';
-  if (online === false && !db.groups.length) body = '<div class="card"><p>سرور شبکه پیدا نشد. روی رایانهٔ سرور فایل <b dir="ltr">start-lan-server.bat</b> را اجرا کنید و برنامه را از نشانی‌ای که نشان می‌دهد باز کنید.</p></div>';
+  if (SERVER ? online === false && !db.groups.length : online !== true) body = connectCard();
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
   else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما', '<input name="v" maxlength="60" required>') + '<button class="main">شروع</button></form></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
@@ -68,16 +85,22 @@ function draw() {
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
   page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + body + '</div>';
+    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
 }
 function open() {
+  if (!SERVER && saved()) {
+    try { if (!sessionStorage.getItem('avaye-lan-auto')) { sessionStorage.setItem('avaye-lan-auto', '1'); return connect(saved()); } } catch (e) { /* دکمهٔ اتصال هست */ }
+  }
   if (!page) {
     page = document.createElement('div'); page.id = 'sh-page';
     page.addEventListener('click', function (e) {
       e.stopPropagation();
       var b = e.target.closest('[data-l]'); if (!b) return;
       var act = b.dataset.l, id = b.dataset.id;
-      if (act === 'close' || act === 'net') { page.remove(); page = null; if (act === 'net') window.Shared.open(); return; }
+      if (act === 'close' || act === 'net') { page.remove(); page = null; mark(false); if (act === 'net') window.Shared.open(); return; }
+      if (act === 'rename') { var n = (prompt('اسم شما', get('avaye-lan-name')) || '').trim(); if (n) { put('avaye-lan-name', n.slice(0, 60)); api('data'); draw(); } return; }
+      if (act === 'go') return connect(saved());
+      if (act === 'retry') return api('data');
       if (act === 'open') group = id;
       if (act === 'back') { group = null; editing = null; }
       if (act === 'edit') editing = id;
@@ -97,7 +120,12 @@ function open() {
       e.preventDefault();
       var f = e.target, kind = f.dataset.f, v = f.elements.v && f.elements.v.value.trim();
       document.activeElement.blur();
-      if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
+      if (kind === 'ip') {
+        var ip = address(v);
+        if (!ip) return alert('نشانی درست نیست. نمونه: 192.168.1.5');
+        put('avaye-lan-ip', ip); connect(ip);
+      }
+      else if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
       else if (kind === 'name') { put('avaye-lan-name', v); draw(); }
       else if (kind === 'group') send({ type: 'group', value: { id: uid(), name: v } });
       else {
@@ -107,8 +135,13 @@ function open() {
     });
     document.body.appendChild(page);
   }
-  draw(); api('data');
+  mark(true); draw(); api('data');
 }
+function mark(on) {
+  document.body.classList.toggle('sh-on', on);
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', on ? !!b.dataset.shared : b.dataset.tab === document.body.dataset.page); });
+}
+document.addEventListener('click', function (e) { if (page && e.target.closest('nav button[data-tab]')) { page.remove(); page = null; mark(false); } });
 /* زنگ: فقط وقتی برنامه باز است */
 function due() {
   var n = new Date(), t = today(), hm = two(n.getHours()) + ':' + two(n.getMinutes()), day = t.jy + '/' + t.jm + '/' + t.jd;
@@ -120,5 +153,9 @@ function due() {
   });
 }
 window.Lan = { open: open };
+if (SERVER) {
+  if (!get('avaye-lan-name')) put('avaye-lan-name', 'همکار ' + (100 + Math.floor(Math.random() * 900)));
+  open();
+}
 if (location.protocol === 'http:') { api('data'); setInterval(function () { api('data'); }, 5000); }
 })();
