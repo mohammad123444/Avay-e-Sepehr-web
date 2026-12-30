@@ -275,10 +275,12 @@ nav button.on svg .f{opacity:.38}
 .month .grid.rg .day.picked b{color:#fff}
 
 /* برگهٔ پایین، گزینه‌ها، کلیدها و دکمهٔ فایل */
-#overlay:has(.startpick){place-items:end center;padding:0;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#overlay .card.startpick{max-width:480px;max-height:92vh;margin:0;border-radius:26px 26px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));animation:sheet .25s ease-out}
-.startpick::before{content:"";display:block;width:42px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
-@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+/* پنجرهٔ شناور وسط صفحه */
+#overlay:has(.startpick){place-items:center;background:rgba(20,14,45,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:veil .2s ease-out}
+#overlay .card.startpick{box-sizing:border-box;width:100%;max-width:420px;max-height:100%;margin:0;border:1px solid var(--line);border-radius:28px;padding:20px 18px 14px;box-shadow:0 24px 70px rgba(10,5,35,.45);animation:float .24s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes veil{from{opacity:0}}
+@keyframes float{from{transform:scale(.86) translateY(12px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#overlay:has(.startpick),#overlay .card.startpick{animation:none}}
 .startpick>.pill[data-sc]{display:block;width:100%;margin-top:10px;background:transparent;color:var(--soft)}
 .opt{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:right;font-weight:700}
 .opt i{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--card2);font-style:normal;font-size:20px}
@@ -443,3 +445,9 @@ button:focus-visible{outline:2px solid var(--goldt);outline-offset:2px}
 .alm>details{flex:1;min-width:0}
 .alm summary{cursor:pointer;font-weight:600}
 .alm summary small{display:block;font-weight:400;font-size:12px;color:var(--soft)}
+
+.add [data-bellnew]{flex:none;min-width:44px;background:var(--card2)}
+#overlay .add input{min-width:0}
+
+nav button[hidden]{display:none}
+.menusw{flex:none;width:24px;height:24px;accent-color:var(--a)}

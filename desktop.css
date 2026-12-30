@@ -1,5 +1,5 @@
 /* فقط نسخهٔ دسکتاپ (desktop.html) */
-body{min-width:900px}
+body{min-width:0;overflow-x:hidden}
   nav{inset-inline-start:18px;inset-inline-end:auto;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;width:104px;gap:6px;padding:8px}
   nav button{flex:none;min-height:66px;font-size:13px}
   main{box-sizing:border-box;max-width:none;margin:0;padding:24px 24px 32px;padding-inline-start:146px}
@@ -25,7 +25,7 @@ body{min-width:900px}
   body[data-page=calendar] #view>.hero{grid-column:1/-1;margin-bottom:12px;padding:8px 24px;min-height:0}
   body[data-page=calendar] #view>.month{max-width:640px;justify-self:end;padding:10px}
   body[data-page=calendar] .month .grid{gap:6px}
-  body[data-page=calendar] .month .day{min-height:0;height:clamp(52px,9vh,72px)}
+  body[data-page=calendar] .month .day{min-height:0;height:clamp(52px,calc(var(--vh,1vh)*9),72px)}
   body[data-page=calendar] .month .day b{font-size:22px}
   body[data-page=calendar] .month .day small.g{font-size:11px;left:7px;bottom:5px}
   body[data-page=calendar] .month .grid .head{font-size:15px}
@@ -41,7 +41,7 @@ body{min-width:900px}
   body[data-page=weather] #view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:stretch;align-content:start}
   body[data-page=weather] #view>*{max-width:none;width:100%;min-width:0;margin-inline:0}
   body[data-page=weather] #view>#wx,body[data-page=weather] #view>p,body[data-page=weather] #view>button{grid-column:1/-1}
-  body[data-page=weather] #view{--wx-h:clamp(280px,46vh,380px);max-width:1100px;margin-inline:auto}
+  body[data-page=weather] #view{--wx-h:clamp(280px,calc(var(--vh,1vh)*46),380px);max-width:1100px;margin-inline:auto}
   .wx-top>*{height:var(--wx-h);box-sizing:border-box}
   .wx-top>.wx-days{overflow-y:auto}
   .wx-top,.wx-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 16px}
@@ -60,7 +60,7 @@ body{min-width:900px}
   body[data-page=work] #view{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 16px;align-items:start;align-content:start}
   body[data-page=work] #view>*{max-width:none;width:100%;min-width:0;margin-inline:0}
   body[data-page=work] #view>details:only-child{grid-column:1/-1;max-width:900px;justify-self:center}
-  body[data-page=work] .month .day{height:clamp(58px,10.5vh,100px)}
+  body[data-page=work] .month .day{height:clamp(58px,calc(var(--vh,1vh)*10.5),100px)}
   body[data-page=work] .month .day b{font-size:24px}
   body[data-page=work] .month .day small{font-size:13px}
   body[data-page=work] #view{grid-template-rows:auto 1fr}
@@ -113,10 +113,10 @@ body{min-width:900px}
   #lab-root>.lab-row,#lab-root>.lab-cell{grid-column:auto}
   .lab-cell{display:flex;flex-direction:column}
   .lab-cell>.card{flex:1}
-  .lab-home{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 16px;min-height:calc(100vh - 56px)}
+  .lab-home{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 16px;min-height:calc(var(--vh,1vh)*100 - 56px)}
   .lab-home>.card:first-child{grid-row:1/3;display:flex;flex-direction:column;justify-content:center;padding:32px}
   .lab-home>.lab-wide{margin-top:0;min-height:72px}
-  #lab-root .lab-scroll{max-height:calc(100vh - 110px)}
+  #lab-root .lab-scroll{max-height:calc(var(--vh,1vh)*100 - 110px)}
   #lab-modal .lab-dialog{box-sizing:border-box;width:100%;max-width:none;height:100vh;max-height:100vh;border-radius:0;padding:24px 32px}
   #lab-modal .lab-dialog:not(.full):not(.lab-history):not(.lab-detail){padding-inline:max(32px,calc(50% - 380px))}
   #lab-modal .lab-strip img{max-height:140px}
@@ -126,3 +126,24 @@ body{min-width:900px}
   .lab-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 16px;align-items:start}
   .lab-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 24px}
   #lab-modal .lab-table{max-height:calc(100vh - 230px)}
+
+/* تمام‌عرض و تمام‌قد */
+body[data-page=prayer] #view,body[data-page=qibla] #view,body[data-page=weather] #view,body[data-page=work] #view,body[data-page=more] #view{max-width:none;margin-inline:0;min-height:calc(calc(var(--vh,1vh)*100) - 56px)}
+body[data-page=prayer] #view{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:stretch}
+body[data-page=prayer] #view>.times{display:flex;flex-direction:column}
+body[data-page=prayer] .times>.t{flex:1;display:flex;align-items:center;justify-content:space-between;font-size:22px;padding-inline:18px}
+body[data-page=qibla] #view{display:flex;flex-direction:column}
+body[data-page=qibla] #view>*{max-width:none;width:100%;box-sizing:border-box;margin-inline:0}
+body[data-page=qibla] #view>.card.center{flex:1;align-content:center;gap:14px 40px;font-size:17px}
+body[data-page=qibla] #view>.card.center>#compass{max-width:min(100%,calc(var(--vh,1vh)*66));justify-self:center}
+body[data-page=weather] #view{--wx-h:clamp(300px,calc(var(--vh,1vh)*50),520px)}
+body[data-page=work] #view>details:only-child{max-width:none;min-height:calc(calc(var(--vh,1vh)*100) - 56px);box-sizing:border-box;margin:0;font-size:16px}
+body[data-page=more] #view{grid-template-rows:auto;grid-auto-rows:minmax(0,auto)}
+body[data-page=more] #view>.set-box{align-self:stretch;min-height:clamp(150px,calc(var(--vh,1vh)*26),240px)}
+
+body[data-page=more] #view>.set-box.menus{grid-column:1/-1;min-height:0}
+
+/* مقیاس خودکار با اندازهٔ پنجره؛ --k را app.js تعیین می‌کند */
+nav,#overlay>*,#toast{zoom:var(--k,1)}
+/* main خودش کوچک و بزرگ می‌شود؛ فقط جای منو باید با مقیاس منو بماند */
+main,body[data-page=calendar] main{padding-inline-start:calc(146px*var(--r,1))}

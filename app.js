@@ -263,7 +263,7 @@ function dayCard() {
   head += '</div>';
   var title = WIDE.matches ? '<div class="row"><h2>یادداشت و کارها · ' + WEEK[C.weekday(selected)] + ' ' + dayName(selected) + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' : '<h2>یادداشت و کارها</h2>';
   return head + (WIDE.matches || notes.length || upcoming.length ? '<div class="card">' + title : '') +
-    (WIDE.matches ? '<form class="add"><input id="note" maxlength="200" placeholder="یادآوری تازه برای این روز" aria-label="متن یادآوری"><button type="submit">افزودن</button></form>' : '') +
+    (WIDE.matches ? '<form class="add"><input id="note" maxlength="200" placeholder="یادآوری تازه برای این روز" aria-label="متن یادآوری"><button type="button" data-bellnew aria-label="تنظیم زنگ" title="تنظیم زنگ">🔔</button><button type="submit">افزودن</button></form>' : '') +
     notes.map(function (n, i) {
       return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
     }).join('') +
@@ -657,18 +657,62 @@ screens.more = function () {
   };
   var group = function (name, body) {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
-    return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : '') + '">' + html + '</section>' : html;
+    return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : name === 'منوها' ? ' menus' : '') + '">' + html + '</section>' : html;
   };
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳.۰</p></div></header>' +
+  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
+    return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
+  }).join('');
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۴.۲</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
+    group('منوها', menus) +
     group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
       row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>')) +
     (standalone ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
     '<p class="soft center gap">🔒 اطلاعات فقط روی همین گوشی می‌ماند.</p>';
 };
+
+document.addEventListener('change', function (e) {
+  var id = e.target.dataset && e.target.dataset.menu;
+  if (!id) return;
+  state.hiddenTabs = (state.hiddenTabs || []).filter(function (x) { return x !== id; });
+  if (!e.target.checked) state.hiddenTabs.push(id);
+  save(); render();
+});
+
+/* دسکتاپ: صفحه‌ای که کمی بلندتر از پنجره است کوچک می‌شود تا یک‌جا دیده شود؛ صفحهٔ بلند همان اسکرول را دارد */
+var fitHeight = -1;
+function fitScreen() {
+  if (!window.DESKTOP) return;
+  /* مقیاس پایه: صفحهٔ طراحی ۱۴۴۰×۸۰۰ در هر پنجره‌ای جا می‌افتد */
+  var k = Math.min(2.7, Math.max(0.45, Math.min(window.innerWidth / 1440, window.innerHeight / 800)));
+  var root = document.documentElement;
+  root.style.setProperty('--k', k);
+  root.style.setProperty('--vh', window.innerHeight / 100 / k + 'px');
+  root.style.setProperty('--r', 1);
+  view.style.zoom = k;
+  var z = k, full = view.getBoundingClientRect().height, over = root.scrollHeight - window.innerHeight;
+  if (over > 0 && over <= window.innerHeight * 0.3) {
+    for (var i = 0; i < 4 && over > 0; i++) {
+      z = Math.max(0.72 * k, z * (1 - (over + 2) / full));
+      root.style.setProperty('--r', k / z);
+      view.style.zoom = z;
+      full = view.getBoundingClientRect().height;
+      over = root.scrollHeight - window.innerHeight;
+    }
+    if (over > 0) { root.style.setProperty('--r', 1); view.style.zoom = k; }
+  }
+  fitHeight = view.getBoundingClientRect().height;
+}
+if (window.DESKTOP) {
+  var refit = function () { requestAnimationFrame(function () { if (Math.abs(view.getBoundingClientRect().height - fitHeight) > 1) fitScreen(); }); };
+  new MutationObserver(refit).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class'] });
+  view.addEventListener('load', refit, true);
+  window.addEventListener('resize', fitScreen);
+  fitScreen();
+}
 
 function applyTheme() {
   var light = state.theme === 'light' || (state.theme !== 'dark' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
@@ -699,6 +743,9 @@ function showFal(result) {
 
 function render() {
   applyTheme();
+  var off = state.hiddenTabs || [];
+  document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.tab) >= 0; });
+  if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button:not([hidden])').dataset.tab;
   view.innerHTML = screens[tab]();
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
@@ -1019,6 +1066,7 @@ function setAlarm(button) {
   if (sec) { try { localStorage.setItem('avaye-ringsec', Math.min(600, Math.max(1, Math.round(+sec.value) || 60))); } catch (e) { /* ذخیره نشد */ } }
   var p = time.split(':'), g = C.d2g(selected);
   if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
+  if (button.closest('#overlay')) document.getElementById('overlay').hidden = true;
   note.at = time; delete note.rang; note.done = false; save(); unlockSound();
   floatOpen(time + ' — ' + note.t);
   if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
@@ -1241,9 +1289,21 @@ function openQuick(jdn) {
   quickDay = selected = jdn; render();
   var box = document.getElementById('overlay');
   box.innerHTML = '<div class="card startpick" role="dialog" aria-modal="true" aria-label="افزودن یادآوری"><h2>' + WEEK[C.weekday(jdn)] + ' ' + dates(jdn)[mainCal()] + '</h2>' +
-    '<form class="add" id="quick"><input id="quick-note" maxlength="200" placeholder="متن یادآوری" aria-label="متن یادآوری"><button type="submit">افزودن</button></form><button type="button" class="pill gap" data-sc>بستن</button></div>';
+    '<form class="add" id="quick"><input id="quick-note" maxlength="200" placeholder="متن یادآوری" aria-label="متن یادآوری"><button type="button" data-bellnew aria-label="تنظیم زنگ" title="تنظیم زنگ">🔔</button><button type="submit">افزودن</button></form><button type="button" class="pill gap" data-sc>بستن</button></div>';
   box.hidden = false;
   document.getElementById('quick-note').focus();
+}
+/* زنگوله در فرم افزودن: یادآوری ثبت می‌شود و تنظیم زنگ همان‌جا باز می‌شود */
+function bellNew(button) {
+  var inSheet = button.closest('#quick'), input = document.getElementById(inSheet ? 'quick-note' : 'note'), t = input.value.trim();
+  if (!t) { toast('اول متن یادآوری را بنویسید.'); input.focus(); return; }
+  if (inSheet) selected = quickDay;
+  (state.notes[selected] = notesOf(selected)).push({ t: t, done: false });
+  var i = notesOf(selected).length - 1;
+  save(); render();
+  if (inSheet) sheet(WEEK[C.weekday(selected)] + ' ' + dates(selected)[mainCal()], '<div class="note"><span>' + esc(t) + '</span><button type="button" data-ics="' + i + '" aria-label="تنظیم زنگ">🔔</button></div>');
+  var open = document.querySelector((inSheet ? '#overlay ' : '') + '[data-ics="' + i + '"]');
+  if (open) askTime(open);
 }
 function dropHold() { clearTimeout(hold); }
 document.addEventListener('pointerdown', function (e) {
@@ -1328,6 +1388,7 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.calreset) { calib()[calib().mode === 1 ? 'sun' : 'manual'] = 0; save(); heading = null; calMsg = 'تصحیح حذف شد'; drawCal(); }
   else if (b.id === 'export') exportFile();
   else if (b.id === 'update') forceUpdate();
+  else if (b.hasAttribute('data-bellnew')) bellNew(b);
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
   else if (b.dataset.short) iosShortcut(b);
