@@ -13,6 +13,14 @@ var check = function () {
   if (land() && window.innerWidth >= 960) location.replace('desktop.html');
 };
 check(); window.addEventListener('resize', check); window.addEventListener('orientationchange', function () { setTimeout(check, 300); });
+/* عمودی با «نمایش دسکتاپ»: مرورگر صفحه را ریز می‌کند؛ به اندازهٔ حالت عادیِ موبایل برگردانده می‌شود */
+var fit = function () {
+  var root = document.documentElement, width = Math.min(screen.width, window.outerWidth || screen.width);
+  var k = !land() && matchMedia('(pointer:coarse)').matches && width > 0 && window.innerWidth > width * 1.3 ? window.innerWidth / width : 1;
+  root.style.zoom = k === 1 ? '' : k;
+  root.style.setProperty('--dz', k);
+};
+fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

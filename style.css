@@ -453,3 +453,7 @@ nav button[hidden]{display:none}
 .menusw{flex:none;width:24px;height:24px;accent-color:var(--a)}
 
 details[data-fold=menus] .set-group,details[data-fold=mydata] .set-group{margin:8px 0 0;box-shadow:none}
+
+#lab-modal .lab-dialog.full{height:calc(100vh / var(--dz,1));max-height:calc(100vh / var(--dz,1))}
+#occ-list{max-height:calc(46vh / var(--dz,1))}
+#alarmbox>div{max-height:calc(80vh / var(--dz,1))}
