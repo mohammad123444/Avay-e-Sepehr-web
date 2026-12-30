@@ -2,6 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 /* رایانه (ماوس و صفحهٔ پهن) به نسخهٔ دسکتاپ می‌رود؛ index.html?mobile همان موبایل می‌ماند */
 if (!/[?&]mobile/.test(location.search) && window.matchMedia && matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches) location.replace('desktop.html');
@@ -20,10 +21,9 @@ var fit = function () {
   root.style.zoom = k === 1 ? '' : k;
   root.style.setProperty('--dz', k);
 };
-fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+fit(); window.addEventListener('resize', fit); window.addEventListener('load', fit); window.addEventListener('pageshow', function () { fit(); setTimeout(fit, 300); }); window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
 })();
 </script>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>آوای سپهر</title>
 <meta name="theme-color" content="#0f1533">
 <meta name="apple-mobile-web-app-capable" content="yes">

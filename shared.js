@@ -191,7 +191,7 @@ function open(join) {
     });
     document.body.appendChild(page);
   }
-  view = { at: 'home', join: join || '' };
+  view = join ? { at: 'join', join: join } : { at: 'home' };
   draw(); sync();
 }
 function say(text) { var el = page && page.querySelector('.sh-msg'); if (el) el.textContent = text; }
@@ -214,57 +214,87 @@ function when(r) {
   if (r.loc) parts.push(r.loc);
   return esc(parts.join(' · '));
 }
+var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+var tile = function (act, icon, title, sub, extra) {
+  return '<button type="button" class="sh-tile" data-sh="' + act + '"' + (extra || '') + '><i>' + icon + '</i><span><b>' + title + '</b><small>' + sub + '</small></span><em>‹</em></button>';
+};
+var empty = function (icon, title, text) { return '<div class="sh-empty"><i>' + icon + '</i><b>' + title + '</b><p>' + text + '</p></div>'; };
+function order(a, b) {
+  var key = function (i) { var r = i.r; return r.jy == null ? Infinity : C.j2d(r.jy, r.jm, r.jd) * 1440 + (r.h == null ? 1439 : r.h * 60 + (r.mi || 0)); };
+  return key(a) - key(b) || 0;
+}
+var itemsOf = function (id) { return data.items.filter(function (i) { return i.space === id && !i.deleted; }).sort(order); };
 function draw() {
-  var s = view.space && space(view.space), title = 'یادآورهای اشتراکی', body = '';
+  var s = view.space && space(view.space), title = 'یادآورهای اشتراکی', sub = '', body = '', foot = '';
   if (view.space && (!s || s.gone)) { view = { at: 'home' }; s = null; }
   if (!server().url) {
-    body = card('<form data-form="server"><p class="soft">آدرس و کلید پروژهٔ Supabase را وارد کنید؛ همان که در برنامهٔ اندروید استفاده می‌شود (Project Settings ← API).</p>' +
+    body = card('<form data-form="server"><p class="soft">آدرس و کلید پروژهٔ Supabase را وارد کنید (Project Settings ← API).</p>' +
       field('Project URL', '<input name="url" dir="ltr" placeholder="https://….supabase.co">') + field('کلید anon public', '<input name="key" dir="ltr">') + '<button class="main">ذخیره</button></form>');
   } else if (!data.uid) {
-    body = card('<form data-form="login"><p class="soft">فقط نام خود را بنویسید تا دیگران شما را بشناسند. ایمیل و رمز لازم نیست.</p>' +
-      field('نام شما', '<input name="name" maxlength="60" required value="' + esc(data.name) + '">') + '<button class="main">ادامه</button></form>' + (server().built ? '' : btn('server', 'تغییر سرور')));
+    body = empty('👥', 'با هم یادتان بماند', 'برای خانواده، همکاران یا دوستان گروه بسازید. یادآوری‌ها برای همهٔ اعضا دیده می‌شود.') +
+      card('<form data-form="login">' + field('اسم شما (دیگران با این نام شما را می‌بینند)', '<input name="name" maxlength="60" required placeholder="مثلاً: علی" value="' + esc(data.name) + '">') + '<button class="main">شروع</button></form><p class="soft center">ایمیل و رمز لازم نیست.</p>') +
+      (server().built ? '' : btn('server', 'تغییر سرور'));
+  } else if (view.at === 'create') {
+    title = 'ساخت گروه'; sub = 'شما مالک گروه می‌شوید';
+    body = card('<form data-form="create">' + field('اسم گروه', '<input name="name" maxlength="80" required placeholder="مثلاً: خانواده">') + '<button class="main">ساخت گروه</button></form>') +
+      '<p class="soft center">بعد از ساخت، دیگران را دعوت کنید.</p>';
+  } else if (view.at === 'join') {
+    title = 'پیوستن به گروه'; sub = 'با دعوتی که برایتان فرستاده‌اند';
+    body = card('<ol class="sh-steps"><li>پیام دعوت را کامل کپی کنید.</li><li>در کادر زیر بچسبانید.</li><li>«پیوستن» را بزنید.</li></ol>' +
+      '<form data-form="join">' + field('پیام دعوت', '<textarea name="code" rows="4" required>' + esc(view.join || '') + '</textarea>') + '<button class="main">پیوستن</button></form>');
   } else if (view.at === 'edit') {
     var i = view.id && item(view.id), r = i ? i.r : {}, now = new Date(), today = C.d2j(C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate()));
-    var list = function (name, from, to, sel, text, empty) { var h = empty ? '<option value="">—</option>' : ''; for (var v = from; v <= to; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return '<select name="' + name + '">' + h + '</select>'; };
-    title = i ? 'ویرایش یادآوری' : 'یادآوری تازه';
+    var list = function (name, from, to, sel, text, blank) { var h = blank ? '<option value="">—</option>' : ''; for (var v = from; v <= to; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return '<select name="' + name + '">' + h + '</select>'; };
+    title = i ? 'ویرایش یادآوری' : 'یادآوری تازه'; sub = 'گروه ' + s.name;
     var years = r.jy != null ? Math.min(r.jy, today.jy) : today.jy;
-    body = card('<form data-form="item">' + field('عنوان', '<input name="title" maxlength="300" required value="' + esc(r.title || '') + '">') +
-      '<div class="sh-row">' + field('روز', list('jd', 1, 31, r.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
-      field('ساعت (برای زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
+    body = card('<form data-form="item">' + field('چه چیزی را یادآوری کنم؟', '<input name="title" maxlength="300" required placeholder="مثلاً: خرید نان" value="' + esc(r.title || '') + '">') +
+      '<div class="sh-row">' + field('روز', list('jd', 1, 31, i ? r.jd : today.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
+      field('ساعت زنگ (خالی = بدون زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
       field('تکرار', '<select name="rk">' + Object.keys(REPEATS).concat(r.rk === 'weekdays' ? ['weekdays'] : []).map(function (k) { return '<option value="' + k + '"' + ((r.rk || 'none') === k ? ' selected' : '') + '>' + (REPEATS[k] || 'روزهای انتخابی (از گوشی)') + '</option>'; }).join('') + '</select>') +
+      '<details' + (r.loc || (r.items || []).length ? ' open' : '') + '><summary>مکان و چک‌لیست (اختیاری)</summary>' +
       field('مکان', '<input name="loc" maxlength="200" value="' + esc(r.loc || '') + '">') +
       field('چک‌لیست (هر مورد در یک خط)', '<textarea name="items" rows="4">' + esc((r.items || []).map(function (c) { return c.t; }).join('\n')) + '</textarea>') +
-      '<button class="main">ذخیره</button></form>' + btn('back', 'لغو'));
+      '</details><button class="main">ذخیره</button></form>');
   } else if (s && view.at === 'members') {
-    title = 'اعضا · ' + s.name;
     var owner = s.role === 'owner';
-    body = card('<div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
-      (owner ? card('<form data-form="invite"><div class="sh-row">' + field('اعتبار', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
-        field('تعداد نفر', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div><button class="main">ساخت دعوت</button></form><div id="sh-invite"></div>') +
-        card('<form data-form="rename">' + field('نام گروه', '<input name="name" maxlength="80" required value="' + esc(s.name) + '">') + '<button class="pill">تغییر نام</button></form>') : '') +
-      card(btn('leave', 'خروج از گروه') + (owner ? btn('drop', 'حذف گروه') : '')) + btn('space', 'بازگشت', ' data-id="' + s.id + '"');
+    title = 'اعضا و دعوت'; sub = 'گروه ' + s.name;
+    body = (owner ? card('<h3>دعوت نفر تازه</h3><p class="soft">دعوت بسازید و در واتساپ، تلگرام یا پیامک بفرستید.</p><form data-form="invite"><details><summary>تنظیمات دعوت (۷ روز، ۵ نفر)</summary><div class="sh-row">' +
+        field('اعتبار', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
+        field('تعداد نفر', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div></details><button class="main">ساخت دعوت</button></form><div id="sh-invite"></div>') :
+        '<p class="soft center">فقط مالک گروه می‌تواند دعوت بسازد.</p>') +
+      card('<h3>اعضای گروه</h3><div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
+      '<details class="card"><summary>تنظیمات گروه</summary>' + (owner ? '<form data-form="rename">' + field('نام گروه', '<input name="name" maxlength="80" required value="' + esc(s.name) + '">') + '<button class="pill">تغییر نام</button></form>' : '') +
+        btn('leave', 'خروج از گروه', '', 'sh-danger') + (owner ? btn('drop', 'حذف گروه برای همه', '', 'sh-danger') : '') + '</details>';
   } else if (s) {
     title = s.name;
-    var mine = data.items.filter(function (i) { return i.space === s.id && !i.deleted; }).sort(function (a, b) { return (epoch(a.r) || (a.r.jy != null ? C.j2d(a.r.jy, a.r.jm, a.r.jd) * 1e6 : Infinity)) - (epoch(b.r) || (b.r.jy != null ? C.j2d(b.r.jy, b.r.jm, b.r.jd) * 1e6 : Infinity)); });
+    var mine = itemsOf(s.id);
     var row = function (i) {
-      var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"';
-      return '<div class="note' + (r.done ? ' done' : '') + '"><input type="checkbox" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><span><b>' + esc(r.title) + '</b><small>' + when(r) + '</small>' +
-        (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '> ' + esc(c.t) + '</label>'; }).join('') + '</span>' +
-        (can ? btn('edit', '✎', id + ' aria-label="ویرایش"', 'sh-icon') + btn('remove', '✕', id + ' aria-label="حذف"', 'sh-icon') : '') + '</div>';
+      var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"', at = epoch(r), late = !r.done && at !== null && at < Date.now();
+      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + esc(r.title) + '</b>' +
+        (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
+        (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
+        (can ? '<div class="sh-actions">' + btn('edit', '✎ ویرایش', id, 'sh-link') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط سازنده یا مالک گروه می‌تواند تغییر دهد</small>') + '</div></div>';
     };
     var active = mine.filter(function (i) { return !i.r.done; }), finished = mine.filter(function (i) { return i.r.done; });
-    body = btn('new', '➕ یادآوری تازه', '', 'main') + card(active.map(row).join('') || '<p class="soft">یادآوری فعالی نیست.</p>') +
-      (finished.length ? '<details class="card"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '') + btn('members', '👥 اعضا و دعوت');
+    sub = active.length ? fa(active.length) + ' یادآوری فعال' : '';
+    body = tile('members', '👥', s.role === 'owner' ? 'دعوت دیگران' : 'اعضای گروه', s.role === 'owner' ? 'خانواده یا همکاران را اضافه کنید' : 'ببینید چه کسانی هستند', '') +
+      (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ پایین اولین یادآوری را بسازید.')) +
+      (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '');
+    foot = '<div class="sh-foot">' + btn('new', '＋ یادآوری تازه', '', 'main') + '</div>';
   } else {
-    var groups = data.spaces.filter(function (s) { return !s.gone; });
-    body = card(groups.map(function (s) { return '<button type="button" class="link" data-sh="space" data-id="' + s.id + '">👥 ' + esc(s.name) + (s.role === 'owner' ? ' <small>(مالک)</small>' : '') + '</button>'; }).join('') || '<p class="soft">هنوز در گروهی نیستید.</p>') +
-      card('<form data-form="join">' + field('پیوستن با کد دعوت (کل پیام را هم می‌توانید بچسبانید)', '<textarea name="code" rows="2" required>' + esc(view.join || '') + '</textarea>') + '<button class="main">پیوستن</button></form>') +
-      card('<form data-form="create">' + field('ساخت گروه تازه', '<input name="name" maxlength="80" required placeholder="نام گروه">') + '<button class="pill">ساخت</button></form>') +
-      card('<label class="sh-sub"><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '> زنگ یادآورهای اشتراکی روی این دستگاه</label><p class="soft">فقط وقتی برنامه باز است زنگ می‌زند.</p>');
+    var groups = data.spaces.filter(function (g) { return !g.gone; });
+    sub = 'سلام ' + data.name;
+    body = (groups.length ? '<h3 class="sh-title">گروه‌های من</h3>' + groups.map(function (g) {
+        var n = itemsOf(g.id).filter(function (i) { return !i.r.done; }).length;
+        return tile('space', '👥', esc(g.name), (n ? fa(n) + ' یادآوری فعال' : 'بدون یادآوری فعال') + (g.role === 'owner' ? ' · مالک' : ''), ' data-id="' + g.id + '"');
+      }).join('') : empty('👥', 'هنوز گروهی ندارید', 'یک گروه بسازید، یا اگر دعوت‌نامه دارید به گروه بپیوندید.')) +
+      '<h3 class="sh-title">افزودن گروه</h3>' + tile('create', '➕', 'ساخت گروه تازه', 'من دیگران را دعوت می‌کنم') + tile('join', '✉️', 'پیوستن با دعوت‌نامه', 'کسی برایم دعوت فرستاده') +
+      '<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label>';
   }
-  page.innerHTML = '<div class="sh-in"><div class="row"><h2>' + esc(title) + '</h2>' + (s || view.at === 'edit' ? btn('home', 'گروه‌ها') : '') + btn('close', 'بستن') + '</div>' + body +
-    '<p class="sh-msg" role="status"></p><p class="soft center"><span class="sh-status">' + esc(status) + '</span> ' + (data.uid ? btn('sync', '🔄') : '') + '</p>' +
-    '<p class="soft center">🔒 متن یادآورها رمز می‌شود؛ کلید فقط در کد دعوت و دستگاه اعضا است.</p></div>';
+  var top = view.at === 'home' || !data.uid;
+  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + body +
+    '<p class="sh-msg" role="status"></p>' + (data.uid ? '<button type="button" class="sh-sync" data-sh="sync"><span class="sh-status">' + esc(status) + '</span> 🔄</button>' : '') +
+    (view.at === 'home' ? '<p class="soft center sh-note">🔒 متن یادآوری‌ها رمز می‌شود و فقط اعضای گروه می‌توانند بخوانند.</p>' : '') + foot + '</div>';
   if (s && view.at === 'members') members(s);
 }
 function members(s) {
@@ -287,13 +317,13 @@ function clicked(e) {
   if (!b) return;
   var act = b.dataset.sh, id = b.dataset.id, s = space(view.space);
   if (act === 'close') { page.remove(); page = null; return; }
-  if (act === 'home') view = { at: 'home' };
+  if (act === 'up') view = view.at === 'members' || view.at === 'edit' ? { at: 'space', space: view.space } : { at: 'home' };
+  else if (act === 'create' || act === 'join') view = { at: act };
   else if (act === 'server') { data.url = data.key = ''; keep(); }
   else if (act === 'space') view = { at: 'space', space: id };
   else if (act === 'members') view.at = 'members';
   else if (act === 'new') view = { at: 'edit', space: view.space };
   else if (act === 'edit') view = { at: 'edit', space: view.space, id: id };
-  else if (act === 'back') view = { at: 'space', space: view.space };
   else if (act === 'sync') return void sync();
   else if (act === 'remove') { if (!confirm('این یادآوری برای همهٔ اعضا حذف شود؟')) return; change(id, function () {}, true); return later(); }
   else if (act === 'copy') return void navigator.clipboard.writeText(page.querySelector('#sh-invite textarea').value).then(function () { say('کپی شد.'); }, function () { say('متن را دستی کپی کنید.'); });
@@ -306,7 +336,7 @@ function clicked(e) {
       draw();
     }).catch(fail);
   }
-  draw();
+  draw(); page.scrollTop = 0;
 }
 function changed(e) {
   var t = e.target;
