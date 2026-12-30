@@ -83,10 +83,11 @@ function sync() {
   if (running) return running;
   if (!server().url || !data.uid) return Promise.resolve();
   status = 'در حال همگام‌سازی…'; drawStatus();
-  running = Promise.all([authed('GET', '/rest/v1/spaces?select=id,name'), authed('GET', '/rest/v1/space_members?user_id=eq.' + data.uid + '&select=space_id,role')]).then(function (got) {
+  running = Promise.all([authed('GET', '/rest/v1/spaces?select=id,name'), authed('GET', '/rest/v1/space_members?user_id=eq.' + data.uid + '&select=space_id,role'), authed('GET', '/rest/v1/space_members?select=space_id,display_name').catch(function () { return []; })]).then(function (got) {
     var roles = {}; got[1].forEach(function (m) { roles[m.space_id] = m.role; });
     var names = {}; got[0].forEach(function (s) { names[s.id] = s.name; });
     data.spaces.forEach(function (s) { s.gone = !(s.id in names); if (!s.gone) { s.name = names[s.id]; s.role = roles[s.id] || 'member'; } });
+    data.spaces.forEach(function (s) { var p = got[2].filter(function (m) { return m.space_id === s.id; }).map(function (m) { return m.display_name; }); if (p.length) s.people = p; });
     keep();
     return data.spaces.filter(function (s) { return !s.gone; }).reduce(function (chain, s) { return chain.then(function () { return syncSpace(s); }); }, Promise.resolve());
   }).then(function () {
@@ -96,6 +97,13 @@ function sync() {
     status = e.message + (waiting ? ' ' + fa(waiting) + ' تغییر بعداً ارسال می‌شود.' : '');
   }).then(function () { running = null; keep(); redraw(); });
   return running;
+}
+/* خبر یادآوری تازهٔ دیگران */
+function notify(s, r) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = '🔔 یادآوری تازه در «' + s.name + '»: ' + r.title; el.hidden = false;
+  setTimeout(function () { el.hidden = true; }, 8000);
 }
 function syncSpace(s) {
   var again = false;
@@ -115,6 +123,7 @@ function syncSpace(s) {
         return chain.then(function () { return decrypt(s.key, row.payload); }).then(function (r) {
           var old = item(row.id);
           if (r && !(old && old.dirty && old.at > row.updated_at)) {
+            if (!old && s.rev && !row.deleted && row.created_by !== data.uid && (!r.to || r.to === data.name)) notify(s, r);
             if (!old) data.items.push(old = { id: row.id });
             Object.assign(old, { space: s.id, r: r, at: row.updated_at, deleted: row.deleted, dirty: false, by: row.created_by });
           }
@@ -169,7 +178,7 @@ function due() {
   if (!data.ring || !window.AppRing) return;
   var now = Date.now(), list = [];
   data.items.forEach(function (i) {
-    var s = space(i.space), at = i.deleted || i.r.done || !s || s.gone ? null : epoch(i.r);
+    var s = space(i.space), at = i.deleted || i.r.done || (i.r.to && i.r.to !== data.name) || !s || s.gone ? null : epoch(i.r);
     if (at === null || now < at || now - at > WINDOW || data.fired[i.id] === at) return;
     data.fired[i.id] = at; list.push({ at: two(i.r.h) + ':' + two(i.r.mi || 0), t: i.r.title + ' · ' + s.name });
   });
@@ -184,6 +193,7 @@ function open(join) {
     ['click', 'change', 'input', 'submit', 'touchstart', 'touchend', 'pointerdown'].forEach(function (type) {
       page.addEventListener(type, function (e) {
         if (type === 'click') clicked(e);
+        if (type === 'input' && e.target.hasAttribute('data-find')) page.querySelectorAll('.sh-item').forEach(function (el) { el.style.display = el.textContent.indexOf(e.target.value.trim()) >= 0 ? '' : 'none'; });
         if (type === 'submit') submitted(e);
         if (type === 'change') changed(e);
         if (type !== 'pointerdown') e.stopPropagation(); /* کلیدهای این صفحه به صفحهٔ زیرین نرسد */
@@ -260,6 +270,8 @@ function draw() {
       '<div class="sh-row">' + field('روز', list('jd', 1, 31, i ? r.jd : today.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
       field('ساعت زنگ (خالی = بدون زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
       field('تکرار', '<select name="rk">' + Object.keys(REPEATS).concat(r.rk === 'weekdays' ? ['weekdays'] : []).map(function (k) { return '<option value="' + k + '"' + ((r.rk || 'none') === k ? ' selected' : '') + '>' + (REPEATS[k] || 'روزهای انتخابی (از گوشی)') + '</option>'; }).join('') + '</select>') +
+      '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + (s.people || []).concat(r.to ? [r.to] : []).filter(function (n, k, a) { return n && a.indexOf(n) === k; }).map(function (n) { return '<option' + (n === r.to ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
+      field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (r.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' +
       '<details' + (r.loc || (r.items || []).length ? ' open' : '') + '><summary>مکان و چک‌لیست (اختیاری)</summary>' +
       field('مکان', '<input name="loc" maxlength="200" value="' + esc(r.loc || '') + '">') +
       field('چک‌لیست (هر مورد در یک خط)', '<textarea name="items" rows="4">' + esc((r.items || []).map(function (c) { return c.t; }).join('\n')) + '</textarea>') +
@@ -279,14 +291,16 @@ function draw() {
     var mine = itemsOf(s.id);
     var row = function (i) {
       var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"', at = epoch(r), late = !r.done && at !== null && at < Date.now();
-      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + esc(r.title) + '</b>' +
+      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b>' + (r.to ? '<small>برای ' + esc(r.to) + '</small>' : '') +
         (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
         (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
         (can ? '<div class="sh-actions">' + btn('edit', '✎ ویرایش', id, 'sh-link') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط سازنده یا مالک گروه می‌تواند تغییر دهد</small>') + '</div></div>';
     };
+    mine.sort(function (a, b) { return (b.r.high ? 1 : 0) - (a.r.high ? 1 : 0); });
     var active = mine.filter(function (i) { return !i.r.done; }), finished = mine.filter(function (i) { return i.r.done; });
     sub = active.length ? fa(active.length) + ' یادآوری فعال' : '';
     body = tile('members', '👥', s.role === 'owner' ? 'دعوت دیگران' : 'اعضای گروه', s.role === 'owner' ? 'خانواده یا همکاران را اضافه کنید' : 'ببینید چه کسانی هستند', '') +
+      (mine.length ? '<input type="search" data-find placeholder="🔎 جست‌وجو" aria-label="جست‌وجو">' : '') +
       (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ پایین اولین یادآوری را بسازید.')) +
       (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '');
     foot = '<div class="sh-foot">' + btn('new', '＋ یادآوری تازه', '', 'main') + '</div>';
@@ -301,7 +315,7 @@ function draw() {
       '<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label>';
   }
   var top = view.at === 'home' || !data.uid;
-  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + body +
+  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.DESKTOP && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
     '<p class="sh-msg" role="status"></p>' + (data.uid ? '<button type="button" class="sh-sync" data-sh="sync"><span class="sh-status">' + esc(status) + '</span> 🔄</button>' : '') +
     (view.at === 'home' ? '<p class="soft center sh-note">🔒 متن یادآوری‌ها رمز می‌شود و فقط اعضای گروه می‌توانند بخوانند.</p>' : '') + foot + '</div>';
   if (s && view.at === 'members') members(s);
@@ -326,6 +340,7 @@ function clicked(e) {
   if (!b) return;
   var act = b.dataset.sh, id = b.dataset.id, s = space(view.space);
   if (act === 'close') return close();
+  if (act === 'lan') { close(); return window.Lan.open(); }
   if (act === 'up') view = view.at === 'members' || view.at === 'edit' ? { at: 'space', space: view.space } : { at: 'home' };
   else if (act === 'create' || act === 'join') view = { at: act };
   else if (act === 'server') { data.url = data.key = ''; keep(); }
@@ -413,6 +428,7 @@ function submitted(e) {
       if (time) { r.h = +time.slice(0, 2); r.mi = +time.slice(3, 5); } else { delete r.h; delete r.mi; }
       if (f.rk.value !== (r.rk || 'none')) r.re = 1;
       r.rk = f.rk.value; r.re = r.re || 1;
+      r.to = f.to.value; r.high = !!f.high.value;
     };
     if (JSON.stringify(f.items.value).length + heading.length > 6000) return say('متن یادآوری بیش از حد بلند است.');
     if (view.id) change(view.id, fill);
@@ -436,7 +452,7 @@ function fromLink() {
 }
 window.addEventListener('hashchange', fromLink);
 fromLink();
-window.Shared = { armed: armed };
+window.Shared = { armed: armed, open: function () { open(); } };
 setInterval(due, 5000);
 setInterval(function () { if (data.spaces.length && (!document.hidden || data.ring)) sync(); }, 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden && data.spaces.length) sync(); });
