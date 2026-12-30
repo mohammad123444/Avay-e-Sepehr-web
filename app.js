@@ -664,6 +664,7 @@ screens.more = function () {
   }).join('');
   return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۵.۳</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
+    group('گروهی', row('button', 'type="button" id="sh-open"', '👥', 'یادآورهای اشتراکی', 'گروه خانواده، دوستان یا همکاران')) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.</p><div class="set-group">' + menus + '</div>') +
@@ -1045,7 +1046,7 @@ function unlockSound() {
   if (audio && audio.state === 'suspended') audio.resume();
 }
 document.addEventListener('pointerdown', function () {
-  if (Object.keys(state.notes).some(function (k) { return notesOf(k).some(function (n) { return n.at && !n.rang; }); })) unlockSound();
+  if (Object.keys(state.notes).some(function (k) { return notesOf(k).some(function (n) { return n.at && !n.rang; }); }) || (window.Shared && Shared.armed())) unlockSound();
 });
 function ringSeconds() {
   var v = 0;
@@ -1143,6 +1144,7 @@ function stopAlarm() {
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)']))).onmessage = checkAlarms; }
 catch (e) { setInterval(checkAlarms, 10000); }
 setTimeout(checkAlarms, 1000);
+window.AppRing = ring; /* زنگ یادآورهای اشتراکی (shared.js) */
 /* پل برای desktop-alarm.js */
 if (window.DESKTOP) window.AlarmApp = {
   C: C, fa: fa, esc: esc, dates: dates, today: today, notesOf: notesOf, save: save, render: render, sheet: sheet,
@@ -1168,7 +1170,7 @@ function forceUpdate() {
       return Promise.all(keys.filter(function (k) { return /^avaye-\d/.test(k); }).map(function (k) { return caches.delete(k); }));
     }) : null;
     return Promise.all([sw, files]).then(function () {
-      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
+      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'shared.js', 'shared-config.js', 'shared.css', 'index.html', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
     }).then(function () { location.reload(); });
   }).catch(function () { toast('اتصال برقرار نشد؛ بعداً دوباره امتحان کنید.'); });
 }
@@ -1570,7 +1572,7 @@ function tickLeft() {
 }
 /* در پس‌زمینه همه‌چیز می‌ایستد تا باتری مصرف نشود؛ با برگشتن، همان لحظه به‌روز می‌شود */
 function inUse() {
-  return (window.LabUI && LabUI.busy()) || !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  return (window.LabUI && LabUI.busy()) || !!document.getElementById('sh-page') || !document.getElementById('overlay').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
 }
 var timers = [], asleep = false;
 var compassEvent = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
