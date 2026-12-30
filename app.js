@@ -34,7 +34,7 @@ function save() {
 }
 
 var state = load(), view = document.getElementById('view');
-var tab = 'calendar', selected = today(), shown = C.d2j(selected);
+var tab = (function () { try { return sessionStorage.getItem('avaye-tab') || 'calendar'; } catch (e) { return 'calendar'; } })(), selected = today(), shown = C.d2j(selected);
 var opened = {}, installEvent = null, numeric = state.numeric || {};
 var icon = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
 var RIGHT = icon('M9 5l7 7-7 7'), LEFT = icon('M15 5l-7 7 7 7');
@@ -662,13 +662,13 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۴.۲</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۵.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
-    group('منوها', menus) +
-    group('اطلاعات من', row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
-      row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>')) +
+    folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.</p><div class="set-group">' + menus + '</div>') +
+    folded('mydata', 'پشتیبان و بازیابی', '<div class="set-group">' + row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
+      row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>') + '</div>') +
     (standalone ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
     '<p class="soft center gap">🔒 اطلاعات فقط روی همین گوشی می‌ماند.</p>';
@@ -687,7 +687,7 @@ var fitHeight = -1;
 function fitScreen() {
   if (!window.DESKTOP) return;
   /* مقیاس پایه: صفحهٔ طراحی ۱۴۴۰×۸۰۰ در هر پنجره‌ای جا می‌افتد */
-  var k = Math.min(2.7, Math.max(0.45, Math.min(window.innerWidth / 1440, window.innerHeight / 800)));
+  var k = Math.min(2.7, Math.max(0.45, Math.min(window.innerWidth / 1440, window.matchMedia('(pointer:coarse)').matches ? Infinity : window.innerHeight / 800)));
   var root = document.documentElement;
   root.style.setProperty('--k', k);
   root.style.setProperty('--vh', window.innerHeight / 100 / k + 'px');
@@ -746,6 +746,8 @@ function render() {
   var off = state.hiddenTabs || [];
   document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.tab) >= 0; });
   if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button:not([hidden])').dataset.tab;
+  if (!screens[tab]) tab = 'calendar';
+  try { sessionStorage.setItem('avaye-tab', tab); } catch (e) { /* ذخیره نشد */ }
   view.innerHTML = screens[tab]();
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });

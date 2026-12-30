@@ -14,7 +14,18 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="lab.css">
 <link rel="stylesheet" href="desktop.css">
-<script>window.DESKTOP = true;</script>
+<script>window.DESKTOP = true;
+/* گوشی که عمودی شود به نسخهٔ موبایل برمی‌گردد */
+(function () {
+if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
+var land = function () { var o = screen.orientation; return o && o.type ? o.type.indexOf('landscape') === 0 : Math.abs(window.orientation || 0) === 90; };
+var check = function () {
+  if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
+  if (!land()) location.replace('index.html');
+};
+check(); window.addEventListener('orientationchange', function () { setTimeout(check, 300); });
+})();
+</script>
 </head>
 <body>
 <main id="view"></main>

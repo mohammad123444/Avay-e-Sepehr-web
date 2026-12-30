@@ -147,3 +147,6 @@ body[data-page=more] #view>.set-box.menus{grid-column:1/-1;min-height:0}
 nav,#overlay>*,#toast{zoom:var(--k,1)}
 /* main خودش کوچک و بزرگ می‌شود؛ فقط جای منو باید با مقیاس منو بماند */
 main,body[data-page=calendar] main{padding-inline-start:calc(146px*var(--r,1))}
+
+body[data-page=more] #view>details{grid-column:1/-1}
+body[data-page=more] #view>details .set-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
