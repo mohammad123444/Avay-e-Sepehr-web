@@ -662,7 +662,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۵.۹</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۶.۱</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
@@ -678,7 +678,11 @@ document.addEventListener('change', function (e) {
   var id = e.target.dataset && e.target.dataset.menu;
   if (!id) return;
   state.hiddenTabs = (state.hiddenTabs || []).filter(function (x) { return x !== id; });
-  if (!e.target.checked) state.hiddenTabs.push(id);
+  if (!e.target.checked) {
+    /* در موبایل همیشه دست‌کم ۵ منو می‌ماند (۷ منوی قابل‌حذف + «بیشتر») */
+    if (!window.DESKTOP && state.hiddenTabs.length >= 3) { e.target.checked = true; toast('دست‌کم ۵ منو باید بماند'); }
+    else state.hiddenTabs.push(id);
+  }
   save(); render();
 });
 
@@ -744,6 +748,7 @@ function showFal(result) {
 function render() {
   applyTheme();
   var off = state.hiddenTabs || [];
+  if (!window.DESKTOP) off = off.slice(0, 3); /* تنظیم قدیمی هم کمتر از ۵ منو نگذارد */
   document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.shared ? 'shared' : b.dataset.tab) >= 0; });
   if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button[data-tab]:not([hidden])').dataset.tab;
   if (!screens[tab]) tab = 'calendar';

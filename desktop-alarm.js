@@ -120,7 +120,7 @@
   var button = document.createElement('button');
   button.type = 'button'; button.id = 'al-open'; button.innerHTML = '<b>⏰</b><span>آلارم</span>';
   button.onclick = function () { unlockSound(); openPanel(); };
-  document.body.appendChild(button);
+  document.getElementById('tabs').appendChild(button);
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');
@@ -191,7 +191,7 @@
     var now = document.getElementById('guide-install');
     if (now) now.onclick = function () { install.prompt(); install = null; now.remove(); };
   };
-  document.body.appendChild(button);
+  document.getElementById('tabs').appendChild(button);
 })();
 
 /* برنامهٔ نصب‌شده: هنگام بازشدن (مثلاً همراه روشن‌شدن رایانه) پیام «بازکردن» و تمام‌صفحه.

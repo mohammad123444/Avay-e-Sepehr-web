@@ -184,3 +184,11 @@ body[data-page=calendar] #view>.cal-side{align-self:stretch;display:flex;flex-di
 .guide h3{margin:12px 0 4px;font-size:15px}
 .guide ol{margin:0;padding-inline-start:20px}
 .guide li{margin:4px 0}
+
+/* همهٔ منوها (با آلارم و راهنمای نصب) در یک ستون و بدون روی هم افتادن */
+nav#tabs{top:10px;bottom:10px;transform:none;gap:4px;overflow-y:auto;justify-content:flex-start}
+nav#tabs button{flex:1 0 auto;min-height:44px;max-height:76px;margin:0;padding:2px}
+nav#tabs button[hidden]{display:none}
+nav#tabs svg{width:22px;height:22px}
+nav#tabs #al-open,nav#tabs #guide-open{position:static;width:auto;zoom:1;box-shadow:none}
+nav#tabs #al-open b,nav#tabs #guide-open b{font-size:19px}
