@@ -224,8 +224,11 @@ function scene(code) {
   if (wet) for (i = 0; i < (snow ? 18 : 24); i++) html += '<b class="' + (snow ? 'flake' : 'drop') + '" style="left:' + (i * 37 % 100) + '%;animation-delay:-' + (i * 0.23).toFixed(2) + 's;animation-duration:' + (snow ? 4 + i % 4 : 0.8 + (i % 4) / 10) + 's"></b>';
   return '<div class="fx" aria-hidden="true">' + html + '</div>';
 }
+/* منوی خاموش‌شده هیچ اثری در برنامه ندارد (در موبایل حداکثر ۳ منو خاموش می‌شود) */
+function isOff(id) { var h = state.hiddenTabs || []; return (window.DESKTOP ? h : h.slice(0, 3)).indexOf(id) >= 0; }
+window.AppOff = isOff;
 function hero() {
-  var now = today(), j = C.d2j(now), sky = skyName(), n = nextPrayer(), list = occasionsOn(now);
+  var now = today(), j = C.d2j(now), sky = skyName(), n = isOff('prayer') ? null : nextPrayer(), list = occasionsOn(now);
   var chips = list.slice(0, 3).map(function (o) { return '<span' + (o.off ? ' class="off"' : '') + '>' + esc(o.title) + '</span>'; });
   var open = notesOf(now).filter(function (x) { return !x.done; }).length;
   if (open) chips.push('<span>' + fa(open) + ' یادداشتِ امروز</span>');
@@ -237,7 +240,7 @@ function hero() {
     var p = partsOf(k, now);
     return date(k, dates(now)[k], p.y, p.m, p.d, i ? '' : 'main-date');
   });
-  var code = Weather.sky(state.city, function () { if (tab === 'calendar' && !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); });
+  var code = isOff('weather') ? null : Weather.sky(state.city, function () { if (tab === 'calendar' && !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); });
   var grey = code !== null && code >= 3 ? ' grey' : '';
   return '<section class="hero sky-' + sky + grey + '">' + scene(code) + '<div class="today-line">امروز ' + WEEK[C.weekday(now)] + ' ' + three[0] + '</div>' +
     '<div class="others">' + three[1] + three[2] + '</div>' + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
@@ -662,7 +665,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۷.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۸.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
@@ -1584,7 +1587,7 @@ function startClocks() { if (!timers.length) timers = [setInterval(tickDay, 3000
 /* آب‌وهوا مثل نسخهٔ اصلی: هنگام باز شدن، و تا وقتی برنامه باز است هر ربع ساعت، همهٔ مکان‌ها */
 var weatherRun = 0;
 function freshWeather(force) {
-  if (!window.Weather) return;
+  if (!window.Weather || isOff('weather')) return;
   weatherRun = Date.now();
   Weather.all(SLOTS.map(function (n, i) { return place(i); }).filter(Boolean), force);
 }

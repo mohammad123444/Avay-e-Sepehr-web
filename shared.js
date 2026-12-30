@@ -3,6 +3,7 @@
 (function () {
 'use strict';
 var C = window.Core, STORE = 'avaye-shared', WINDOW = 6 * 3600000;
+var off = function () { return !!(window.AppOff && window.AppOff('shared')); };
 var MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 var REPEATS = { none: 'بدون تکرار', daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه', yearly: 'هر سال' };
 var fa = function (v) { return String(v).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
@@ -173,9 +174,9 @@ function complete(r) {
 }
 
 /* زنگ */
-function armed() { return data.ring && data.items.some(function (i) { return !i.deleted && !i.r.done && epoch(i.r) !== null; }); }
+function armed() { return !off() && data.ring && data.items.some(function (i) { return !i.deleted && !i.r.done && epoch(i.r) !== null; }); }
 function due() {
-  if (!data.ring || !window.AppRing) return;
+  if (off() || !data.ring || !window.AppRing) return;
   var now = Date.now(), list = [];
   data.items.forEach(function (i) {
     var s = space(i.space), at = i.deleted || i.r.done || (i.r.to && i.r.to !== data.name) || !s || s.gone ? null : epoch(i.r);
@@ -453,7 +454,7 @@ window.addEventListener('hashchange', fromLink);
 fromLink();
 window.Shared = { armed: armed, open: function () { open(); } };
 setInterval(due, 5000);
-setInterval(function () { if (data.spaces.length && (!document.hidden || data.ring)) sync(); }, 60000);
+setInterval(function () { if (!off() && data.spaces.length && (!document.hidden || data.ring)) sync(); }, 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden && data.spaces.length) sync(); });
 setTimeout(function () { if (data.spaces.length) sync(); }, 1500);
 })();

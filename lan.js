@@ -13,7 +13,9 @@ try { raw = JSON.parse(get('avaye-lan-cache')) || db; } catch (e) { /* کش خا
 var known = null;
 var mine = function (i) { return !i.to || i.to === get('avaye-lan-name'); };
 var num = function (i) { return i.jy * 10000 + i.jm * 100 + i.jd; };
+var off = function () { return !!(window.AppOff && window.AppOff('shared')); };
 function notify(j) {
+  if (off()) return;
   var fresh = known ? j.items.filter(function (i) { return !known[i.id] && mine(i) && i.by !== get('avaye-lan-name'); }) : [];
   known = {}; j.items.forEach(function (i) { known[i.id] = 1; });
   var el = document.getElementById('toast');
@@ -263,6 +265,7 @@ function mark(on) {
 document.addEventListener('click', function (e) { if (page && e.target.closest('nav button[data-tab]')) { page.remove(); page = null; mark(false); } });
 /* زنگ: فقط وقتی برنامه باز است */
 function due() {
+  if (off()) return;
   var n = new Date(), t = today(), hm = two(n.getHours()) + ':' + two(n.getMinutes()), day = t.jy + '/' + t.jm + '/' + t.jd;
   db.items.forEach(function (i) {
     var key = i.id + '@' + day + ' ' + hm, fired = get('avaye-lan-fired');
@@ -272,9 +275,9 @@ function due() {
   });
 }
 window.Lan = { open: open };
-if (SERVER) {
+if (SERVER && !off()) {
   if (!get('avaye-lan-name')) put('avaye-lan-name', 'همکار ' + (100 + Math.floor(Math.random() * 900)));
   open();
 }
-if (location.protocol === 'http:') { api('data'); setInterval(function () { api('data'); }, 5000); }
+if (location.protocol === 'http:') { api('data'); setInterval(function () { if (!off()) api('data'); }, 5000); }
 })();
