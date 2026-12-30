@@ -159,3 +159,28 @@ body[data-page=calendar] #view>.cal-side{align-self:stretch;display:flex;flex-di
 .cal-side>:last-child{flex:1 1 0;min-height:140px;display:flex;flex-direction:column}
 .cal-side>:last-child>.month-occ{flex:1 1 0;min-height:0;max-height:none}
 }
+
+/* دکمه و پنجرهٔ آلارم */
+#al-open{position:fixed;z-index:6;inset-inline-start:18px;bottom:18px;width:104px;min-height:66px;zoom:var(--k,1);display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;border-radius:24px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 8px 26px rgba(30,20,80,.22)}
+#al-open b{font-size:24px;line-height:1.2}
+#al-form{display:flex;flex-direction:column;gap:10px}
+#al-form label{display:flex;flex-direction:column;gap:4px;margin:0;font-size:13px;color:var(--soft)}
+#al-form input,#al-form select{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;font-size:16px}
+.al-row{display:flex;flex-wrap:wrap;gap:6px}
+#al-form p{margin:0;font-size:12px}
+
+/* پیام بازکردن برنامهٔ نصب‌شده */
+#welcome{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;background:rgba(12,10,40,.88)}
+#welcome>div{box-sizing:border-box;width:100%;max-width:400px;max-height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px;border-radius:28px;text-align:center;background:var(--card);color:var(--text)}
+#welcome img{width:84px;height:84px;border-radius:20px}
+#welcome h2{margin:0}
+#welcome .main{width:100%;min-height:52px;font-size:18px}
+#welcome p{margin:4px 0;font-size:13px}
+
+/* راهنمای نصب */
+#guide-open{position:fixed;z-index:6;inset-inline-start:18px;top:18px;width:104px;min-height:62px;zoom:var(--k,1);display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:22px;font-size:12px;background:var(--card);color:var(--text);box-shadow:0 8px 26px rgba(30,20,80,.16)}
+#guide-open b{font-size:22px;line-height:1.2}
+.guide{text-align:start;font-size:14px}
+.guide h3{margin:12px 0 4px;font-size:15px}
+.guide ol{margin:0;padding-inline-start:20px}
+.guide li{margin:4px 0}

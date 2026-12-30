@@ -863,7 +863,7 @@ function askTime(button) {
   box.innerHTML = '<div class="ics-fields"><label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
     pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) + '</div>' +
     head('ثبت در تقویم') + '<div class="ics-cals">' + pill('icsgo', '<b>📱</b>تقویم گوشی<small>با فایل</small>') + pill('gcal', '<b>📅</b>تقویم گوگل<small>بدون دانلود</small>') + '</div>' +
-    head('زنگ') + (isIOS() ? pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') +
+    head('زنگ') + (isIOS() ? pill('alclock', '⏰ آلارم ساعت آیفون<small>با برنامهٔ بسته هم زنگ می‌زند · تا ۲۴ ساعت آینده</small>') + clockHelp() + pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') +
     (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') +
     pill('alarm', '⏰ زنگ همین برنامه<small>یک بار، وقتی برنامه باز است</small>') +
     '<details><summary>تنظیمات بیشتر</summary>' +
@@ -957,6 +957,32 @@ function iosShortcut(button) {
   window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('زنگ سپهر') + '&input=text&text=' + encodeURIComponent(when + '\n' + note.t.replace(/\r?\n/g, ' '));
   calendarSaid(button, 'اگر چیزی باز نشد، اول میان‌بر «زنگ سپهر» را بسازید.');
 }
+/* آیفون: آلارم واقعی برنامهٔ Clock با میان‌بر «آلارم سپهر». ورودی: خط اول ساعت، خط دوم عنوان.
+   Clock فقط ساعت می‌گیرد، پس زمان باید در ۲۴ ساعت آینده باشد وگرنه روزِ اشتباه زنگ می‌زند. */
+function clockHelp() {
+  var en = function (t) { return '<bdi dir="ltr"><b>' + t + '</b></bdi>'; };
+  var steps = [
+    'برنامهٔ ' + en('Shortcuts') + ' را باز کنید و ' + en('+') + ' را بزنید.',
+    'نام میان‌بر را دقیقاً «آلارم سپهر» بگذارید (' + en('Rename') + ').',
+    en('Add Action') + ' ← ' + en('Split Text') + '؛ ورودی آن ' + en('Shortcut Input') + ' و جداکننده ' + en('New Lines') + '.',
+    en('Get Item from List') + ' ← ' + en('First Item') + ' از ' + en('Split Text') + '.',
+    en('Get Dates from Input') + ' ← از مورد مرحلهٔ قبل.',
+    'دوباره ' + en('Get Item from List') + ' ← ' + en('Last Item') + ' از ' + en('Split Text') + '.',
+    en('Create Alarm') + ' (برنامهٔ ' + en('Clock') + ') ← ساعت: تاریخِ مرحلهٔ ۵؛ ' + en('Label') + ': مورد مرحلهٔ ۶.',
+    en('Done') + ' را بزنید. بار اول اگر اجازه خواست، ' + en('Allow') + ' را بزنید.'
+  ];
+  return '<details><summary>آموزش میان‌بر «آلارم سپهر» (فقط یک بار)</summary><ol><li>' + steps.join('</li><li>') + '</li></ol>' +
+    '<p>صدای آلارم را در برنامهٔ ' + en('Clock') + ' عوض کنید: ' + en('Alarms') + ' ← آلارم ← ' + en('Sound') + '.</p></details>';
+}
+function iosClock(button) {
+  var note = notesOf(selected)[+button.dataset.alclock], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
+  if (!note || !/^\d\d:\d\d$/.test(time)) return calendarSaid(button, 'ساعت را وارد کنید.');
+  var p = time.split(':'), g = C.d2g(selected), left = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) - new Date();
+  if (left <= 0) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
+  if (left > 86400000) return calendarSaid(button, 'آلارم ساعت آیفون تاریخ نمی‌گیرد. برای بیش از ۲۴ ساعت دیگر، «یادآور آیفون» را بزنید.');
+  window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('آلارم سپهر') + '&input=text&text=' + encodeURIComponent(time + '\n' + note.t.replace(/[\r\n]+/g, ' '));
+  calendarSaid(button, 'در برنامهٔ Clock بررسی کنید که آلارم ' + fa(time) + ' ساخته شده باشد.' + (calendarOpt(button, 'repeat') ? ' این آلارم یک بار است و تکرار ندارد.' : ''));
+}
 /* ثبت مستقیم در تقویم گوگل. شناسهٔ OAuth (نوع Web application) را بین دو گیومه بگذارید؛
    تا خالی باشد، دکمه صفحهٔ آمادهٔ تقویم گوگل را باز می‌کند. */
 var GOOGLE_CLIENT_ID = '';
@@ -1028,7 +1054,7 @@ function ringSeconds() {
 }
 /* همهٔ بوق‌ها از پیش زمان‌بندی می‌شوند تا کند شدن زبانهٔ پنهان مدت زنگ را به هم نزند */
 var bell = null;
-function silence() { if (bell) { bell.disconnect(); bell = null; } }
+function silence() { if (window.DeskQuiet) window.DeskQuiet(); if (bell) { bell.disconnect(); bell = null; } }
 function playBell(seconds) {
   silence();
   if (!audio) return;
@@ -1104,7 +1130,7 @@ function ring(list) {
       }
     } catch (e) { /* اعلان در دسترس نیست */ }
   });
-  playBell(ringSeconds());
+  (window.DeskRing || playBell)(ringSeconds());
   floatShow('⏰ یادآوری', list.map(function (n) { return n.at + ' — ' + n.t; }).join('، '), true);
 }
 function stopAlarm() {
@@ -1117,6 +1143,12 @@ function stopAlarm() {
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)']))).onmessage = checkAlarms; }
 catch (e) { setInterval(checkAlarms, 10000); }
 setTimeout(checkAlarms, 1000);
+/* پل برای desktop-alarm.js */
+if (window.DESKTOP) window.AlarmApp = {
+  C: C, fa: fa, esc: esc, dates: dates, today: today, notesOf: notesOf, save: save, render: render, sheet: sheet,
+  ringSeconds: ringSeconds, unlockSound: unlockSound, silence: silence, playBell: playBell, floatOpen: floatOpen,
+  state: function () { return state; }, selected: function () { return selected; }, audio: function () { return audio; }
+};
 /* تقویم Outlook روی وب (حساب مایکروسافت) */
 function outlookCalendar(button) {
   var note = notesOf(selected)[+button.dataset.outlook], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
@@ -1136,7 +1168,7 @@ function forceUpdate() {
       return Promise.all(keys.filter(function (k) { return /^avaye-\d/.test(k); }).map(function (k) { return caches.delete(k); }));
     }) : null;
     return Promise.all([sw, files]).then(function () {
-      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
+      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
     }).then(function () { location.reload(); });
   }).catch(function () { toast('اتصال برقرار نشد؛ بعداً دوباره امتحان کنید.'); });
 }
@@ -1394,6 +1426,7 @@ document.addEventListener('click', function (e) {
   else if (b.dataset.ics) askTime(b);
   else if (b.dataset.icsgo) addToCalendar(b);
   else if (b.dataset.short) iosShortcut(b);
+  else if (b.dataset.alclock) iosClock(b);
   else if (b.dataset.gcal) googleCalendar(b);
   else if (b.dataset.alarm) setAlarm(b);
   else if (b.dataset.outlook) outlookCalendar(b);
