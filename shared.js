@@ -1,0 +1,405 @@
+/* یادآورهای اشتراکی: سازگار با برنامهٔ اندروید (همان جدول‌ها، همان کد دعوت ys1 و همان رمزنگاری AES-256-GCM).
+   کلید هر گروه فقط در کد دعوت و روی دستگاه‌های اعضا است و به سرور نمی‌رود. */
+(function () {
+'use strict';
+var C = window.Core, STORE = 'avaye-shared', WINDOW = 6 * 3600000;
+var MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+var REPEATS = { none: 'بدون تکرار', daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه', yearly: 'هر سال' };
+var fa = function (v) { return String(v).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
+var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+var two = function (v) { return ('0' + v).slice(-2); };
+
+var data = { url: '', key: '', access: '', refresh: '', uid: '', name: '', ring: true, spaces: [], items: [], fired: {} };
+try { Object.assign(data, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) { /* حافظه در دسترس نیست */ }
+function keep() { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { alert('ذخیره نشد. حالت مرور خصوصی را ببندید.'); } }
+var server = function () { var s = window.SHARED_SERVER || {}; return s.url && s.key ? { url: s.url.replace(/\/+$/, ''), key: s.key, built: true } : { url: data.url, key: data.key }; };
+var space = function (id) { return data.spaces.filter(function (s) { return s.id === id; })[0]; };
+var item = function (id) { return data.items.filter(function (i) { return i.id === id; })[0]; };
+var canChange = function (i) { return (space(i.space) || {}).role === 'owner' || !i.by || i.by === data.uid; };
+
+/* رمزنگاری: base64url(iv ۱۲ بایتی + متن رمز + برچسب) */
+function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64(t) { return Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); }); }
+function aes(key) { return crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+function encrypt(key, plain) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return aes(key).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(plain)); }).then(function (out) {
+    var all = new Uint8Array(12 + out.byteLength); all.set(iv); all.set(new Uint8Array(out), 12); return b64(all);
+  });
+}
+function decrypt(key, text) {
+  return Promise.resolve().then(function () {
+    var all = unb64(text);
+    return aes(key).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)); });
+  }).then(function (p) { return JSON.parse(new TextDecoder().decode(p)); }).catch(function () { return null; });
+}
+
+/* سرور */
+function call(method, path, body, token) {
+  var s = server();
+  return fetch(s.url + path, { method: method, headers: { apikey: s.key, Authorization: 'Bearer ' + (token || s.key), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    .catch(function () { throw new Error('اتصال به سرور برقرار نشد. اینترنت و آدرس سرور را بررسی کنید.'); })
+    .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* پاسخ متنی */ } return { status: r.status, ok: r.ok, body: j }; }); });
+}
+function failure(r) {
+  var b = r.body || {}, m = b.message || b.msg || b.error_description || '';
+  var text = /invite_invalid/.test(m) ? 'کد دعوت نامعتبر، منقضی، لغوشده یا پر شده است.' :
+    /forbidden/.test(m) || b.code === '42501' ? 'اجازهٔ این کار را ندارید.' :
+    /owner_must/.test(m) ? 'شما مالک گروه هستید و عضو دیگری هم هست؛ اول گروه را حذف کنید یا اعضا را بیرون کنید.' :
+    /too_large/.test(m) ? 'متن یادآوری بیش از حد بلند است.' :
+    /bad_name/.test(m) ? 'نام گروه باید بین ۱ تا ۸۰ نویسه باشد.' :
+    r.status === 429 ? 'درخواست‌ها زیاد بود؛ کمی بعد دوباره امتحان کنید.' : 'درخواست انجام نشد (کد ' + r.status + ').';
+  var e = new Error(text); e.status = r.status; return e;
+}
+function session(j) { data.access = j.access_token; data.refresh = j.refresh_token; data.uid = j.user.id; keep(); }
+var renewing = null;
+function renew() {
+  if (!renewing) renewing = call('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: data.refresh }).then(function (r) {
+    renewing = null;
+    if (r.ok) { session(r.body); return true; }
+    if (r.status === 400 || r.status === 401) { data.access = data.refresh = data.uid = ''; keep(); }
+    return false;
+  }, function (e) { renewing = null; throw e; });
+  return renewing;
+}
+function authed(method, path, body) {
+  return call(method, path, body, data.access).then(function (r) {
+    if (r.status !== 401) return r;
+    return renew().then(function (ok) { return ok ? call(method, path, body, data.access) : r; });
+  }).then(function (r) { if (!r.ok) throw failure(r); return r.body; });
+}
+var rpc = function (name, args) { return authed('POST', '/rest/v1/rpc/' + name, args || {}); };
+function signIn(name) {
+  return call('POST', '/auth/v1/signup', {}).then(function (r) {
+    if (r.status === 400 || r.status === 422) throw new Error('ورود بدون ایمیل روی سرور خاموش است (Allow anonymous sign-ins را روشن کنید).');
+    if (!r.ok || !r.body.access_token) throw failure(r);
+    data.name = name; session(r.body);
+  });
+}
+
+/* همگام‌سازی */
+var running = null, status = '';
+function sync() {
+  if (running) return running;
+  if (!server().url || !data.uid) return Promise.resolve();
+  status = 'در حال همگام‌سازی…'; drawStatus();
+  running = Promise.all([authed('GET', '/rest/v1/spaces?select=id,name'), authed('GET', '/rest/v1/space_members?user_id=eq.' + data.uid + '&select=space_id,role')]).then(function (got) {
+    var roles = {}; got[1].forEach(function (m) { roles[m.space_id] = m.role; });
+    var names = {}; got[0].forEach(function (s) { names[s.id] = s.name; });
+    data.spaces.forEach(function (s) { s.gone = !(s.id in names); if (!s.gone) { s.name = names[s.id]; s.role = roles[s.id] || 'member'; } });
+    keep();
+    return data.spaces.filter(function (s) { return !s.gone; }).reduce(function (chain, s) { return chain.then(function () { return syncSpace(s); }); }, Promise.resolve());
+  }).then(function () {
+    var d = new Date(); status = 'همگام شد (' + fa(two(d.getHours()) + ':' + two(d.getMinutes())) + ')';
+  }).catch(function (e) {
+    var waiting = data.items.filter(function (i) { return i.dirty; }).length;
+    status = e.message + (waiting ? ' ' + fa(waiting) + ' تغییر بعداً ارسال می‌شود.' : '');
+  }).then(function () { running = null; keep(); redraw(); });
+  return running;
+}
+function syncSpace(s) {
+  var again = false;
+  return data.items.filter(function (i) { return i.space === s.id && i.dirty; }).reduce(function (chain, i) {
+    var at = i.at;
+    return chain.then(function () { return encrypt(s.key, JSON.stringify(i.r)); }).then(function (payload) {
+      return rpc('upsert_item', { p_id: i.id, p_space: s.id, p_payload: payload, p_updated_at: at, p_deleted: i.deleted });
+    }).then(function (accepted) {
+      if (i.at === at) i.dirty = false;
+      if (accepted !== true) again = true; /* سرور نسخهٔ تازه‌تری دارد */
+      keep();
+    });
+  }, Promise.resolve()).then(function pull(rev) {
+    if (typeof rev !== 'number') rev = again ? 0 : s.rev || 0;
+    return authed('GET', '/rest/v1/shared_items?space_id=eq.' + s.id + '&rev=gt.' + rev + '&order=rev.asc&limit=500&select=id,payload,updated_at,deleted,rev,created_by').then(function (batch) {
+      return batch.reduce(function (chain, row) {
+        return chain.then(function () { return decrypt(s.key, row.payload); }).then(function (r) {
+          var old = item(row.id);
+          if (r && !(old && old.dirty && old.at > row.updated_at)) {
+            if (!old) data.items.push(old = { id: row.id });
+            Object.assign(old, { space: s.id, r: r, at: row.updated_at, deleted: row.deleted, dirty: false, by: row.created_by });
+          }
+          rev = Math.max(rev, row.rev);
+        });
+      }, Promise.resolve()).then(function () { s.rev = rev; keep(); return batch.length < 500 ? null : pull(rev); });
+    });
+  });
+}
+function change(id, edit, deleted) {
+  var i = item(id);
+  if (!i || !canChange(i)) return false;
+  edit(i.r); i.at = Math.max(Date.now(), i.at + 1); i.deleted = !!deleted; i.dirty = true; keep();
+  return true;
+}
+function later() { redraw(); Promise.resolve(running).then(sync); }
+
+/* تاریخ و تکرار (هفته از شنبه؛ ماه و سال شمسی) */
+function epoch(r) {
+  if (r.jy == null || r.h == null) return null;
+  var g = C.d2g(C.j2d(r.jy, r.jm, r.jd));
+  return new Date(g.gy, g.gm - 1, g.gd, r.h, r.mi || 0).getTime();
+}
+function nextDate(r, now) {
+  var d = new Date(now), today = C.g2d(d.getFullYear(), d.getMonth() + 1, d.getDate()), jdn = C.j2d(r.jy, r.jm, r.jd), every = Math.max(1, r.re || 1), anchor = r.anc || r.jd;
+  var y = r.jy, m = r.jm;
+  for (var n = 0; n < 20000; n++) {
+    if (r.rk === 'weekdays') { jdn++; if (!((every >> C.weekday(jdn)) & 1)) continue; }
+    else if (r.rk === 'daily' || r.rk === 'weekly') jdn += every * (r.rk === 'weekly' ? 7 : 1);
+    else if (r.rk === 'monthly' || r.rk === 'yearly') {
+      var total = y * 12 + m - 1 + every * (r.rk === 'yearly' ? 12 : 1);
+      y = Math.floor(total / 12); m = total % 12 + 1; jdn = C.j2d(y, m, Math.min(anchor, C.monthLength(y, m)));
+    } else return null;
+    var j = C.d2j(jdn), at = epoch({ jy: j.jy, jm: j.jm, jd: j.jd, h: r.h, mi: r.mi });
+    if (jdn > today || (jdn === today && (at === null || at > now))) return j;
+  }
+  return null;
+}
+/* «انجام شد»: یادآوری تکراری به نوبت بعد می‌رود */
+function complete(r) {
+  var next = r.rk && r.rk !== 'none' && r.jy != null ? nextDate(r, Date.now()) : null;
+  if (next) {
+    if (r.anc == null) r.anc = r.jd;
+    r.jy = next.jy; r.jm = next.jm; r.jd = next.jd; r.done = false; delete r.doneAt;
+    (r.items || []).forEach(function (c) { c.d = false; });
+  } else { r.done = true; r.doneAt = Date.now(); }
+}
+
+/* زنگ */
+function armed() { return data.ring && data.items.some(function (i) { return !i.deleted && !i.r.done && epoch(i.r) !== null; }); }
+function due() {
+  if (!data.ring || !window.AppRing) return;
+  var now = Date.now(), list = [];
+  data.items.forEach(function (i) {
+    var s = space(i.space), at = i.deleted || i.r.done || !s || s.gone ? null : epoch(i.r);
+    if (at === null || now < at || now - at > WINDOW || data.fired[i.id] === at) return;
+    data.fired[i.id] = at; list.push({ at: two(i.r.h) + ':' + two(i.r.mi || 0), t: i.r.title + ' · ' + s.name });
+  });
+  if (list.length) { keep(); window.AppRing(list); }
+}
+
+/* صفحه */
+var page = null, view = { at: 'home' };
+function open(join) {
+  if (!page) {
+    page = document.createElement('div'); page.id = 'sh-page'; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', 'یادآورهای اشتراکی');
+    ['click', 'change', 'input', 'submit', 'touchstart', 'touchend', 'pointerdown'].forEach(function (type) {
+      page.addEventListener(type, function (e) {
+        if (type === 'click') clicked(e);
+        if (type === 'submit') submitted(e);
+        if (type === 'change') changed(e);
+        if (type !== 'pointerdown') e.stopPropagation(); /* کلیدهای این صفحه به صفحهٔ زیرین نرسد */
+      });
+    });
+    document.body.appendChild(page);
+  }
+  view = { at: 'home', join: join || '' };
+  draw(); sync();
+}
+function say(text) { var el = page && page.querySelector('.sh-msg'); if (el) el.textContent = text; }
+function drawStatus() { var el = page && page.querySelector('.sh-status'); if (el) el.textContent = status; }
+/* همگام‌سازی نوشتهٔ نیمه‌کارهٔ کاربر را پاک نمی‌کند */
+function redraw() {
+  if (!page) return;
+  if (view.at === 'edit' || (page.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return drawStatus();
+  var msg = page.querySelector('.sh-msg'), text = msg ? msg.textContent : '';
+  draw(); say(text);
+}
+var btn = function (act, label, extra, cls) { return '<button type="button" class="' + (cls || 'pill') + '" data-sh="' + act + '"' + (extra || '') + '>' + label + '</button>'; };
+var field = function (label, html) { return '<label>' + label + html + '</label>'; };
+var card = function (html) { return '<div class="card">' + html + '</div>'; };
+function when(r) {
+  var parts = [];
+  if (r.jy != null) parts.push(fa(r.jd) + ' ' + MONTHS[r.jm - 1] + ' ' + fa(r.jy));
+  if (r.h != null) parts.push(fa(two(r.h) + ':' + two(r.mi || 0)));
+  if (r.rk && r.rk !== 'none') parts.push(r.rk === 'weekdays' ? 'روزهای انتخابی' : (r.re > 1 ? 'هر ' + fa(r.re) + ' ' + { daily: 'روز', weekly: 'هفته', monthly: 'ماه', yearly: 'سال' }[r.rk] : REPEATS[r.rk] || ''));
+  if (r.loc) parts.push(r.loc);
+  return esc(parts.join(' · '));
+}
+function draw() {
+  var s = view.space && space(view.space), title = 'یادآورهای اشتراکی', body = '';
+  if (view.space && (!s || s.gone)) { view = { at: 'home' }; s = null; }
+  if (!server().url) {
+    body = card('<form data-form="server"><p class="soft">آدرس و کلید پروژهٔ Supabase را وارد کنید؛ همان که در برنامهٔ اندروید استفاده می‌شود (Project Settings ← API).</p>' +
+      field('Project URL', '<input name="url" dir="ltr" placeholder="https://….supabase.co">') + field('کلید anon public', '<input name="key" dir="ltr">') + '<button class="main">ذخیره</button></form>');
+  } else if (!data.uid) {
+    body = card('<form data-form="login"><p class="soft">فقط نام خود را بنویسید تا دیگران شما را بشناسند. ایمیل و رمز لازم نیست.</p>' +
+      field('نام شما', '<input name="name" maxlength="60" required value="' + esc(data.name) + '">') + '<button class="main">ادامه</button></form>' + (server().built ? '' : btn('server', 'تغییر سرور')));
+  } else if (view.at === 'edit') {
+    var i = view.id && item(view.id), r = i ? i.r : {}, now = new Date(), today = C.d2j(C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+    var list = function (name, from, to, sel, text, empty) { var h = empty ? '<option value="">—</option>' : ''; for (var v = from; v <= to; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return '<select name="' + name + '">' + h + '</select>'; };
+    title = i ? 'ویرایش یادآوری' : 'یادآوری تازه';
+    var years = r.jy != null ? Math.min(r.jy, today.jy) : today.jy;
+    body = card('<form data-form="item">' + field('عنوان', '<input name="title" maxlength="300" required value="' + esc(r.title || '') + '">') +
+      '<div class="sh-row">' + field('روز', list('jd', 1, 31, r.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
+      field('ساعت (برای زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
+      field('تکرار', '<select name="rk">' + Object.keys(REPEATS).concat(r.rk === 'weekdays' ? ['weekdays'] : []).map(function (k) { return '<option value="' + k + '"' + ((r.rk || 'none') === k ? ' selected' : '') + '>' + (REPEATS[k] || 'روزهای انتخابی (از گوشی)') + '</option>'; }).join('') + '</select>') +
+      field('مکان', '<input name="loc" maxlength="200" value="' + esc(r.loc || '') + '">') +
+      field('چک‌لیست (هر مورد در یک خط)', '<textarea name="items" rows="4">' + esc((r.items || []).map(function (c) { return c.t; }).join('\n')) + '</textarea>') +
+      '<button class="main">ذخیره</button></form>' + btn('back', 'لغو'));
+  } else if (s && view.at === 'members') {
+    title = 'اعضا · ' + s.name;
+    var owner = s.role === 'owner';
+    body = card('<div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
+      (owner ? card('<form data-form="invite"><div class="sh-row">' + field('اعتبار', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
+        field('تعداد نفر', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div><button class="main">ساخت دعوت</button></form><div id="sh-invite"></div>') +
+        card('<form data-form="rename">' + field('نام گروه', '<input name="name" maxlength="80" required value="' + esc(s.name) + '">') + '<button class="pill">تغییر نام</button></form>') : '') +
+      card(btn('leave', 'خروج از گروه') + (owner ? btn('drop', 'حذف گروه') : '')) + btn('space', 'بازگشت', ' data-id="' + s.id + '"');
+  } else if (s) {
+    title = s.name;
+    var mine = data.items.filter(function (i) { return i.space === s.id && !i.deleted; }).sort(function (a, b) { return (epoch(a.r) || (a.r.jy != null ? C.j2d(a.r.jy, a.r.jm, a.r.jd) * 1e6 : Infinity)) - (epoch(b.r) || (b.r.jy != null ? C.j2d(b.r.jy, b.r.jm, b.r.jd) * 1e6 : Infinity)); });
+    var row = function (i) {
+      var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"';
+      return '<div class="note' + (r.done ? ' done' : '') + '"><input type="checkbox" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><span><b>' + esc(r.title) + '</b><small>' + when(r) + '</small>' +
+        (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '> ' + esc(c.t) + '</label>'; }).join('') + '</span>' +
+        (can ? btn('edit', '✎', id + ' aria-label="ویرایش"', 'sh-icon') + btn('remove', '✕', id + ' aria-label="حذف"', 'sh-icon') : '') + '</div>';
+    };
+    var active = mine.filter(function (i) { return !i.r.done; }), finished = mine.filter(function (i) { return i.r.done; });
+    body = btn('new', '➕ یادآوری تازه', '', 'main') + card(active.map(row).join('') || '<p class="soft">یادآوری فعالی نیست.</p>') +
+      (finished.length ? '<details class="card"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '') + btn('members', '👥 اعضا و دعوت');
+  } else {
+    var groups = data.spaces.filter(function (s) { return !s.gone; });
+    body = card(groups.map(function (s) { return '<button type="button" class="link" data-sh="space" data-id="' + s.id + '">👥 ' + esc(s.name) + (s.role === 'owner' ? ' <small>(مالک)</small>' : '') + '</button>'; }).join('') || '<p class="soft">هنوز در گروهی نیستید.</p>') +
+      card('<form data-form="join">' + field('پیوستن با کد دعوت (کل پیام را هم می‌توانید بچسبانید)', '<textarea name="code" rows="2" required>' + esc(view.join || '') + '</textarea>') + '<button class="main">پیوستن</button></form>') +
+      card('<form data-form="create">' + field('ساخت گروه تازه', '<input name="name" maxlength="80" required placeholder="نام گروه">') + '<button class="pill">ساخت</button></form>') +
+      card('<label class="sh-sub"><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '> زنگ یادآورهای اشتراکی روی این دستگاه</label><p class="soft">فقط وقتی برنامه باز است زنگ می‌زند.</p>');
+  }
+  page.innerHTML = '<div class="sh-in"><div class="row"><h2>' + esc(title) + '</h2>' + (s || view.at === 'edit' ? btn('home', 'گروه‌ها') : '') + btn('close', 'بستن') + '</div>' + body +
+    '<p class="sh-msg" role="status"></p><p class="soft center"><span class="sh-status">' + esc(status) + '</span> ' + (data.uid ? btn('sync', '🔄') : '') + '</p>' +
+    '<p class="soft center">🔒 متن یادآورها رمز می‌شود؛ کلید فقط در کد دعوت و دستگاه اعضا است.</p></div>';
+  if (s && view.at === 'members') members(s);
+}
+function members(s) {
+  authed('GET', '/rest/v1/space_members?space_id=eq.' + s.id + '&select=user_id,role,display_name&order=joined_at.asc').then(function (list) {
+    var box = page && page.querySelector('#sh-members');
+    if (!box) return;
+    box.innerHTML = list.map(function (m) {
+      return '<div class="note"><span>' + esc(m.display_name || 'بی‌نام') + (m.role === 'owner' ? ' <small>(مالک)</small>' : '') + (m.user_id === data.uid ? ' <small>(شما)</small>' : '') + '</span>' +
+        (s.role === 'owner' && m.user_id !== data.uid ? btn('kick', 'حذف', ' data-id="' + esc(m.user_id) + '"') : '') + '</div>';
+    }).join('');
+  }).catch(function (e) { say(e.message); });
+}
+function invite(s, code) {
+  var full = 'ys1.' + code + '.' + s.key, link = location.href.split('#')[0].replace(/desktop\.html|index\.html|\?.*$/g, '') + '#join=' + full;
+  return 'دعوت به گروه «' + s.name + '» در آوای سپهر.\nنسخهٔ وب: ' + link + '\nبرنامهٔ اندروید: کل این پیام را کپی کنید ← یادآورهای اشتراکی ← پیوستن با کد.\nyadavar://join/' + full;
+}
+function fail(e) { say(e.message); }
+function clicked(e) {
+  var b = e.target.closest('[data-sh]');
+  if (!b) return;
+  var act = b.dataset.sh, id = b.dataset.id, s = space(view.space);
+  if (act === 'close') { page.remove(); page = null; return; }
+  if (act === 'home') view = { at: 'home' };
+  else if (act === 'server') { data.url = data.key = ''; keep(); }
+  else if (act === 'space') view = { at: 'space', space: id };
+  else if (act === 'members') view.at = 'members';
+  else if (act === 'new') view = { at: 'edit', space: view.space };
+  else if (act === 'edit') view = { at: 'edit', space: view.space, id: id };
+  else if (act === 'back') view = { at: 'space', space: view.space };
+  else if (act === 'sync') return void sync();
+  else if (act === 'remove') { if (!confirm('این یادآوری برای همهٔ اعضا حذف شود؟')) return; change(id, function () {}, true); return later(); }
+  else if (act === 'copy') return void navigator.clipboard.writeText(page.querySelector('#sh-invite textarea').value).then(function () { say('کپی شد.'); }, function () { say('متن را دستی کپی کنید.'); });
+  else if (act === 'send') return void navigator.share({ text: page.querySelector('#sh-invite textarea').value }).catch(function () {});
+  else if (act === 'leave' || act === 'drop' || act === 'kick') {
+    if (!confirm(act === 'leave' ? 'از گروه خارج می‌شوید؟' : act === 'drop' ? 'گروه برای همه حذف شود؟' : 'این عضو حذف شود؟')) return;
+    var job = act === 'kick' ? rpc('remove_member', { p_space: s.id, p_user: id }) : rpc(act === 'leave' ? 'leave_space' : 'delete_space', { p_space: s.id });
+    return void job.then(function () {
+      if (act !== 'kick') { s.gone = true; keep(); view = { at: 'home' }; }
+      draw();
+    }).catch(fail);
+  }
+  draw();
+}
+function changed(e) {
+  var t = e.target;
+  if (t.hasAttribute('data-ring')) { data.ring = t.checked; keep(); return; }
+  if (!t.dataset.check) return;
+  change(t.dataset.check, function (r) {
+    if (t.dataset.part) (r.items || []).forEach(function (c) { if (c.id === t.dataset.part) c.d = t.checked; });
+    else if (t.checked) complete(r);
+    else { r.done = false; delete r.doneAt; }
+  });
+  t.blur(); later();
+}
+function submitted(e) {
+  e.preventDefault();
+  var form = e.target, f = form.elements, kind = form.dataset.form, s = space(view.space);
+  var busy = function (promise) { var b = form.querySelector('button.main, button.pill'); b.disabled = true; say('کمی صبر کنید…'); promise.catch(fail).then(function () { b.disabled = false; }); };
+  if (kind === 'server') {
+    var url = f.url.value.trim().replace(/\/+$/, ''), key = f.key.value.trim(), role = '';
+    try { role = JSON.parse(new TextDecoder().decode(unb64(key.split('.')[1]))).role; } catch (err) { /* کلید از نوع تازه */ }
+    if (!/^https:\/\//.test(url)) return say('آدرس باید با https:// شروع شود.');
+    if (role === 'service_role' || /^sb_secret_/.test(key)) return say('این کلید محرمانه است و نباید اینجا گذاشته شود! کلید anon public را بگذارید.');
+    if (role !== 'anon' && !/^sb_publishable_/.test(key)) return say('این کلید anon public نیست.');
+    data.url = url; data.key = key; keep(); draw();
+  } else if (kind === 'login') {
+    var name = f.name.value.trim();
+    if (name) busy(signIn(name).then(function () { draw(); sync(); }));
+  } else if (kind === 'create') {
+    var title = f.name.value.trim(), groupKey = b64(crypto.getRandomValues(new Uint8Array(32)));
+    if (title) busy(rpc('create_space', { p_name: title, p_display: data.name }).then(function (id) {
+      data.spaces.push({ id: id, name: title, role: 'owner', key: groupKey, rev: 0 }); keep(); view = { at: 'space', space: id }; draw();
+    }));
+  } else if (kind === 'join') {
+    var m = /ys1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})/.exec(f.code.value);
+    if (!m) return say('کد دعوت در این متن پیدا نشد.');
+    busy(rpc('join_space', { p_code: m[1], p_display: data.name }).then(function (rows) {
+      var got = rows[0], old = space(got.id);
+      if (!old) data.spaces.push(old = { id: got.id, role: 'member' });
+      Object.assign(old, { name: got.name, key: m[2], rev: 0, gone: false }); keep(); view = { at: 'space', space: got.id }; draw(); sync();
+    }));
+  } else if (kind === 'invite') {
+    busy(rpc('create_invite', { p_space: s.id, p_hours: +f.hours.value, p_max_uses: +f.uses.value || 1 }).then(function (code) {
+      var box = page.querySelector('#sh-invite');
+      box.innerHTML = '<textarea readonly rows="6">' + esc(invite(s, code)) + '</textarea>' + btn('copy', 'کپی') + (navigator.share ? btn('send', 'ارسال') : '') + '<p class="red">هر کس این متن را داشته باشد می‌تواند عضو شود. فقط برای افراد مورد اعتماد بفرستید.</p>';
+      say('دعوت آماده است.');
+    }));
+  } else if (kind === 'rename') {
+    var n = f.name.value.trim();
+    if (n) busy(rpc('rename_space', { p_space: s.id, p_name: n }).then(function () { s.name = n; keep(); draw(); }));
+  } else if (kind === 'item') {
+    var heading = f.title.value.trim(), day = +f.jd.value, month = +f.jm.value, year = +f.jy.value, time = f.time.value;
+    if (!heading) return say('عنوان را بنویسید.');
+    if (day && day > C.monthLength(year, month)) return say('این ماه چنین روزی ندارد.');
+    if (time && !day) return say('برای زنگ، روز را هم انتخاب کنید.');
+    var fill = function (r) {
+      var old = r.items || [], used = [];
+      r.title = heading; r.loc = f.loc.value.trim();
+      r.items = f.items.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (t) {
+        var same = old.filter(function (c) { return c.t === t && used.indexOf(c) < 0; })[0];
+        if (same) used.push(same);
+        return same || { id: crypto.randomUUID(), t: t, d: false };
+      });
+      var moved = r.jy !== (day ? year : undefined) || r.jm !== (day ? month : undefined) || r.jd !== (day || undefined);
+      if (day) { r.jy = year; r.jm = month; r.jd = day; } else { delete r.jy; delete r.jm; delete r.jd; }
+      if (moved) delete r.anc;
+      if (time) { r.h = +time.slice(0, 2); r.mi = +time.slice(3, 5); } else { delete r.h; delete r.mi; }
+      if (f.rk.value !== (r.rk || 'none')) r.re = 1;
+      r.rk = f.rk.value; r.re = r.re || 1;
+    };
+    if (JSON.stringify(f.items.value).length + heading.length > 6000) return say('متن یادآوری بیش از حد بلند است.');
+    if (view.id) change(view.id, fill);
+    else {
+      var fresh = { star: false, done: false, created: Date.now() };
+      fill(fresh);
+      data.items.push({ id: crypto.randomUUID(), space: view.space, r: fresh, at: Date.now(), deleted: false, dirty: true, by: data.uid });
+      keep();
+    }
+    view = { at: 'space', space: view.space }; draw(); sync();
+  }
+}
+
+/* ورود از «بیشتر» و از پیوند دعوت (#join=…) */
+document.addEventListener('click', function (e) { if (e.target.closest('#sh-open')) open(); });
+function fromLink() {
+  var m = /#join=(ys1\.[A-Za-z0-9_.-]+)/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  open(m[1]);
+}
+window.addEventListener('hashchange', fromLink);
+fromLink();
+window.Shared = { armed: armed };
+setInterval(due, 5000);
+setInterval(function () { if (data.spaces.length && (!document.hidden || data.ring)) sync(); }, 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden && data.spaces.length) sync(); });
+setTimeout(function () { if (data.spaces.length) sync(); }, 1500);
+})();
