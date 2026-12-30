@@ -659,10 +659,10 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : name === 'منوها' ? ' menus' : '') + '">' + html + '</section>' : html;
   };
-  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
+  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !window.DESKTOP || m[0] !== 'shared'; }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۱.۲</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۲.۲</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('گروهی', row('button', 'type="button" id="sh-open"', '👥', 'یادآورهای اشتراکی', 'گروه خانواده، دوستان یا همکاران')) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
@@ -745,8 +745,8 @@ function showFal(result) {
 function render() {
   applyTheme();
   var off = state.hiddenTabs || [];
-  document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.tab) >= 0; });
-  if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button:not([hidden])').dataset.tab;
+  document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.shared ? 'shared' : b.dataset.tab) >= 0; });
+  if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button[data-tab]:not([hidden])').dataset.tab;
   if (!screens[tab]) tab = 'calendar';
   try { sessionStorage.setItem('avaye-tab', tab); } catch (e) { /* ذخیره نشد */ }
   view.innerHTML = screens[tab]();

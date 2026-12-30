@@ -418,7 +418,7 @@ function submitted(e) {
 }
 
 /* ورود از «بیشتر» و از پیوند دعوت (#join=…) */
-document.addEventListener('click', function (e) { if (e.target.closest('#sh-open')) open(); });
+document.addEventListener('click', function (e) { if (e.target.closest('#sh-open, [data-shared]')) open(); });
 function fromLink() {
   var m = /#join=(ys1\.[A-Za-z0-9_.-]+)/.exec(location.hash);
   if (!m) return;

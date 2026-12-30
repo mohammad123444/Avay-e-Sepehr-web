@@ -457,3 +457,15 @@ details[data-fold=menus] .set-group,details[data-fold=mydata] .set-group{margin:
 #lab-modal .lab-dialog.full{height:calc(100vh / var(--dz,1));max-height:calc(100vh / var(--dz,1))}
 #occ-list{max-height:calc(46vh / var(--dz,1))}
 #alarmbox>div{max-height:calc(80vh / var(--dz,1))}
+
+/* منوی چرخان */
+nav.spin{display:block;box-sizing:border-box;height:62px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+nav.spin button{position:absolute;top:4px;height:54px;left:50%;margin:0;transform-origin:center;translate:-50% 0;transition:transform .28s ease,opacity .28s ease,background .25s,color .25s}
+nav.spin.dragging button{transition:none}
+
+/* دکمهٔ صفحهٔ فعال: بزرگ‌تر، با حباب رنگی */
+nav.spin{height:70px;background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid color-mix(in srgb,var(--a) 25%,transparent)}
+nav.spin button{height:60px;justify-content:center;gap:2px}
+nav.spin svg{box-sizing:content-box;width:24px;height:24px;padding:4px 12px;border-radius:16px}
+nav.spin button.on{background:none;color:var(--text);font-size:12.5px;font-weight:800}
+nav.spin button.on svg{width:28px;height:28px;padding:5px 13px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 4px 10px color-mix(in srgb,var(--a) 45%,transparent)}
