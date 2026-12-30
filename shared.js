@@ -192,8 +192,17 @@ function open(join) {
     document.body.appendChild(page);
   }
   view = join ? { at: 'join', join: join } : { at: 'home' };
+  mark(true);
   draw(); sync();
 }
+/* در موبایل مثل بقیهٔ صفحه‌ها باز می‌شود: منوی پایین می‌ماند و «اشتراکی» فعال است */
+function mark(on) {
+  if (window.DESKTOP) return;
+  document.body.classList.toggle('sh-on', on);
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', on ? !!b.dataset.shared : b.dataset.tab === document.body.dataset.page); });
+}
+function close() { if (page) { page.remove(); page = null; mark(false); } }
+document.addEventListener('click', function (e) { if (e.target.closest('nav button[data-tab]')) close(); });
 function say(text) { var el = page && page.querySelector('.sh-msg'); if (el) el.textContent = text; }
 function drawStatus() { var el = page && page.querySelector('.sh-status'); if (el) el.textContent = status; }
 /* همگام‌سازی نوشتهٔ نیمه‌کارهٔ کاربر را پاک نمی‌کند */
@@ -316,7 +325,7 @@ function clicked(e) {
   var b = e.target.closest('[data-sh]');
   if (!b) return;
   var act = b.dataset.sh, id = b.dataset.id, s = space(view.space);
-  if (act === 'close') { page.remove(); page = null; return; }
+  if (act === 'close') return close();
   if (act === 'up') view = view.at === 'members' || view.at === 'edit' ? { at: 'space', space: view.space } : { at: 'home' };
   else if (act === 'create' || act === 'join') view = { at: act };
   else if (act === 'server') { data.url = data.key = ''; keep(); }

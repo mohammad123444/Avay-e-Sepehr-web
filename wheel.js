@@ -78,4 +78,18 @@ new MutationObserver(update).observe(nav, { subtree: true, attributes: true, att
 window.addEventListener('resize', layout);
 active = nav.querySelector('button.on'); /* هنگام بازشدن، منو از پرکاربردها نچرخد */
 update();
+
+/* هنگام بازشدن، منو یک دور آرام می‌چرخد تا همه دیده شوند و دوباره به پرکاربردها برمی‌گردد؛ با لمس منو می‌ایستد */
+var timer = null, left = list().length;
+function stop() { clearTimeout(timer); left = 0; nav.classList.remove('auto'); }
+function turn() {
+  if (left <= 0) return stop();
+  left--; pos++; layout();
+  timer = setTimeout(turn, 1300);
+}
+if (left > SHOW && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  nav.addEventListener('pointerdown', stop);
+  nav.addEventListener('keydown', stop);
+  timer = setTimeout(function () { nav.classList.add('auto'); turn(); }, 1200);
+}
 })();

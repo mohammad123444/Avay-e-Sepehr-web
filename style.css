@@ -469,3 +469,4 @@ nav.spin button{height:60px;justify-content:center;gap:2px}
 nav.spin svg{box-sizing:content-box;width:24px;height:24px;padding:4px 12px;border-radius:16px}
 nav.spin button.on{background:none;color:var(--text);font-size:12.5px;font-weight:800}
 nav.spin button.on svg{width:28px;height:28px;padding:5px 13px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 4px 10px color-mix(in srgb,var(--a) 45%,transparent)}
+nav.spin.auto button{transition:transform .9s ease-in-out,opacity .9s ease-in-out,background .25s,color .25s}

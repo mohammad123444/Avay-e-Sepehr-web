@@ -662,7 +662,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !window.DESKTOP || m[0] !== 'shared'; }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۲.۲</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۲.۴</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('گروهی', row('button', 'type="button" id="sh-open"', '👥', 'یادآورهای اشتراکی', 'گروه خانواده، دوستان یا همکاران')) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
@@ -751,7 +751,7 @@ function render() {
   try { sessionStorage.setItem('avaye-tab', tab); } catch (e) { /* ذخیره نشد */ }
   view.innerHTML = screens[tab]();
   if (document.body.dataset.page !== tab) { document.body.dataset.page = tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
-  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', document.body.classList.contains('sh-on') ? !!b.dataset.shared : b.dataset.tab === tab); });
   if (tab === 'qibla') turnNeedle();
   if (tab === 'weather' && place(slot)) Weather.show(place(slot));
   if (tab !== 'qibla' && listening) {

@@ -52,3 +52,10 @@
 .sh-msg:empty{display:none}
 #sh-page .sh-in>:last-child{margin-bottom:0}
 #sh-page .sh-note:last-child{padding-bottom:20px}
+
+/* موبایل: زیر منوی پایین و هم‌رنگ بقیهٔ صفحه‌ها */
+body.sh-on{--a:#4f8df7;--b:#9b5de5}
+body.sh-on #sh-page{z-index:5;overscroll-behavior:contain;padding-bottom:calc(90px + env(safe-area-inset-bottom));background:radial-gradient(120% 50% at 100% 0,color-mix(in srgb,var(--a) 28%,transparent),transparent),radial-gradient(100% 45% at 0 55%,color-mix(in srgb,var(--b) 20%,transparent),transparent),var(--bg)}
+body.sh-on .sh-back[data-sh=close]{display:none}
+body.sh-on .sh-foot{background:var(--bg);padding-bottom:10px}
+body.sh-on #toast{z-index:11}
