@@ -13,10 +13,11 @@ function Send($s, $code, $type, [byte[]]$body) {
   $s.Write($h, 0, $h.Length); $s.Write($body, 0, $body.Length)
 }
 
+$ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notlike '169.254.*' } | ForEach-Object { "$_" })
 $seen = @{}
 function State {
   $names = @($seen.Keys | Where-Object { ((Get-Date) - $seen[$_]).TotalSeconds -lt 90 } | Sort-Object)
-  return @{ groups = @($db.groups); items = @($db.items); users = $names }
+  return @{ groups = @($db.groups); items = @($db.items); users = $names; ips = @($ips); pc = "$env:COMPUTERNAME" }
 }
 # write to a temp file first, keep one backup per day (last 30)
 function Save {

@@ -7,10 +7,14 @@ try {
   [void](New-NetFirewallRule -DisplayName 'AvayeSepehrLan' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080)
   $server = Join-Path $PSScriptRoot 'lan-server.ps1'
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$server`""
-  $trigger = New-ScheduledTaskTrigger -AtLogOn
+  $trigger = New-ScheduledTaskTrigger -AtStartup
+  # با روشن شدن رایانه اجرا می‌شود، حتی اگر کسی وارد ویندوز نشود؛ با دسترسی محدود
+  $who = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount
+  & icacls.exe $PSScriptRoot /grant '*S-1-5-19:(OI)(CI)M' /Q | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'دسترسی پوشه تنظیم نشد' }
   $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Stop-ScheduledTask -TaskName 'AvayeSepehrLan' -ErrorAction SilentlyContinue
-  [void](Register-ScheduledTask -TaskName 'AvayeSepehrLan' -Action $action -Trigger $trigger -Settings $settings -Force)
+  [void](Register-ScheduledTask -TaskName 'AvayeSepehrLan' -Action $action -Trigger $trigger -Settings $settings -Principal $who -Force)
   Start-ScheduledTask -TaskName 'AvayeSepehrLan'
   $link = "[InternetShortcut]`r`nURL=http://$($env:COMPUTERNAME):8080/desktop.html#lan`r`n"
   $team = Join-Path $PSScriptRoot 'برای همکاران'

@@ -8,7 +8,8 @@ var put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* �
 var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var two = function (v) { return ('0' + v).slice(-2); };
 var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
-try { db = JSON.parse(get('avaye-lan-cache')) || db; } catch (e) { /* کش خالی */ }
+var raw = db;
+try { raw = JSON.parse(get('avaye-lan-cache')) || db; } catch (e) { /* کش خالی */ }
 var known = null;
 var mine = function (i) { return !i.to || i.to === get('avaye-lan-name'); };
 var num = function (i) { return i.jy * 10000 + i.jm * 100 + i.jd; };
@@ -20,6 +21,91 @@ function notify(j) {
   el.textContent = '🔔 یادآوری تازه از ' + fresh[0].by + ': ' + fresh[0].title; el.hidden = false;
   setTimeout(function () { el.hidden = true; }, 8000);
 }
+/* قفل گروه: رمزگذاری در خود مرورگر (crypto.subtle روی http در دسترس نیست). سرور فقط متن رمزشده را می‌بیند. */
+var K = [], H0 = [];
+(function () {
+  for (var n = 2; K.length < 64; n++) {
+    var prime = true;
+    for (var d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (H0.length < 8) H0.push((Math.sqrt(n) % 1) * 4294967296 >>> 0);
+    K.push((Math.cbrt(n) % 1) * 4294967296 >>> 0);
+  }
+})();
+function sha256(m) {
+  var b = m.slice(), bits = m.length * 8, h = H0.slice(), w = [], i, t;
+  var r = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+  b.push(128); while (b.length % 64 !== 56) b.push(0);
+  for (i = 7; i >= 0; i--) b.push(Math.floor(bits / Math.pow(256, i)) & 255);
+  for (i = 0; i < b.length; i += 64) {
+    for (t = 0; t < 64; t++) w[t] = t < 16 ? (b[i + 4 * t] << 24 | b[i + 4 * t + 1] << 16 | b[i + 4 * t + 2] << 8 | b[i + 4 * t + 3]) :
+      (w[t - 16] + (r(w[t - 15], 7) ^ r(w[t - 15], 18) ^ (w[t - 15] >>> 3)) + w[t - 7] + (r(w[t - 2], 17) ^ r(w[t - 2], 19) ^ (w[t - 2] >>> 10))) | 0;
+    var a = h.slice();
+    for (t = 0; t < 64; t++) {
+      var x = (a[7] + (r(a[4], 6) ^ r(a[4], 11) ^ r(a[4], 25)) + ((a[4] & a[5]) ^ (~a[4] & a[6])) + K[t] + w[t]) | 0;
+      var y = ((r(a[0], 2) ^ r(a[0], 13) ^ r(a[0], 22)) + ((a[0] & a[1]) ^ (a[0] & a[2]) ^ (a[1] & a[2]))) | 0;
+      a.pop(); a.unshift((x + y) | 0); a[4] = (a[4] + x) | 0;
+    }
+    for (t = 0; t < 8; t++) h[t] = (h[t] + a[t]) | 0;
+  }
+  var out = [];
+  h.forEach(function (v) { out.push(v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255); });
+  return out;
+}
+function hmac(key, msg) {
+  var k = key.length > 64 ? sha256(key) : key.slice(); while (k.length < 64) k.push(0);
+  return sha256(k.map(function (v) { return v ^ 92; }).concat(sha256(k.map(function (v) { return v ^ 54; }).concat(msg))));
+}
+var bytes = function (s) { return unescape(encodeURIComponent(s)).split('').map(function (c) { return c.charCodeAt(0); }); };
+var hex = function (a) { return a.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); };
+var unhex = function (s) { return (s.match(/../g) || []).map(function (v) { return parseInt(v, 16); }); };
+var random = function () { return Array.prototype.slice.call(window.crypto.getRandomValues(new Uint8Array(16))); };
+/* PBKDF2: دو کلید ۳۲ بایتی (رمزگذاری و امضا) */
+function derive(pass, salt) {
+  var p = bytes(pass), all = [];
+  for (var block = 1; block <= 2; block++) {
+    var u = hmac(p, unhex(salt).concat([0, 0, 0, block])), sum = u.slice();
+    for (var i = 1; i < 20000; i++) { u = hmac(p, u); for (var j = 0; j < 32; j++) sum[j] ^= u[j]; }
+    all = all.concat(sum);
+  }
+  return hex(all);
+}
+function stream(key, iv, data) {
+  var pad;
+  return data.map(function (v, i) {
+    if (i % 32 === 0) { var n = i / 32; pad = hmac(key, iv.concat([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])); }
+    return v ^ pad[i % 32];
+  });
+}
+function seal(key, value) {
+  var k = unhex(key), iv = random(), c = stream(k.slice(0, 32), iv, bytes(JSON.stringify(value)));
+  return hex(iv.concat(c, hmac(k.slice(32), iv.concat(c))));
+}
+function unseal(key, text) {
+  try {
+    var k = unhex(key), a = unhex(text), body = a.slice(0, -32);
+    if (hex(hmac(k.slice(32), body)) !== hex(a.slice(-32))) return null;
+    var plain = stream(k.slice(0, 32), body.slice(0, 16), body.slice(16));
+    return JSON.parse(decodeURIComponent(escape(String.fromCharCode.apply(null, plain))));
+  } catch (e) { return null; }
+}
+var keys = {};
+try { keys = JSON.parse(get('avaye-lan-keys')) || {}; } catch (e) { /* کلیدی ذخیره نشده */ }
+var keep = function () { put('avaye-lan-keys', JSON.stringify(keys)); };
+var groupOf = function (id) { return db.groups.filter(function (g) { return g.id === id; })[0]; };
+var locked = function (g) { return !!(g && g.salt && !(keys[g.id] && unseal(keys[g.id], g.check) === 'ok')); };
+/* فقط یادآورهای بازشده نمایش داده می‌شوند و زنگ می‌زنند */
+function view(j) {
+  var items = [];
+  j.items.forEach(function (i) {
+    if (!i.enc) return items.push(i);
+    var v = keys[i.group] && unseal(keys[i.group], i.enc);
+    if (v) { v.id = i.id; v.group = i.group; items.push(v); }
+  });
+  var out = {}; Object.keys(j).forEach(function (k) { out[k] = j[k]; }); out.items = items;
+  return out;
+}
+db = view(raw);
 var SERVER = location.protocol === 'http:' && location.port === '8080';
 /* «192.168.1.5» (با رقم فارسی یا انگلیسی) را به نشانی کامل تبدیل می‌کند */
 function address(v) {
@@ -33,19 +119,30 @@ function saved() { return get('avaye-lan-ip') || address(window.LAN_SERVER); }
 function connectCard() {
   var ip = saved();
   if (SERVER) return '<div class="card"><p>سرور پاسخ نمی‌دهد. پنجرهٔ سرور روی رایانه باز باشد.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
-  return '<div class="card">' + (ip ? btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '<p>سرور: <b dir="ltr">' + esc(ip) + '</b></p>' : '') +
-    '<form data-f="ip">' + field(ip ? 'تغییر نشانی سرور' : 'نشانی سرور (فقط بار اول)', '<input name="v" dir="ltr" inputmode="decimal" placeholder="192.168.1.5" required>') + '<button class="main">اتصال</button></form>' +
-    '<p>روی رایانه فایل «راه‌اندازی» را یک بار اجرا کنید؛ عدد را نشان می‌دهد.</p></div>';
+  var steps = '<div class="card"><p><b>برای وصل شدن گوشی:</b></p>' +
+    '<p>۱. گوشی را به وای‌فای شرکت وصل کنید و فیلترشکن را خاموش کنید.</p>' +
+    '<p>۲. روی رایانهٔ اصلی شرکت «آوای سپهر» را باز کنید و «اشتراکی» را بزنید. بالای صفحه «عدد گوشی» نوشته شده است.</p>' +
+    '<p>۳. همان عدد را اینجا بنویسید و «اتصال» را بزنید.</p></div>';
+  return (ip ? '<div class="card">' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : steps) +
+    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، عدد تازه را بنویسید' : 'عدد را اینجا بنویسید', '<input name="v" dir="ltr" inputmode="decimal" required>') + '<button class="main">اتصال</button></form></div>' +
+    '<div class="card"><p>وای‌فای یا رایانهٔ اصلی در دسترس نیست؟ بالای صفحه «اینترنت» را بزنید.</p></div>';
 }
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
 
 function api(path, body) {
   return fetch('/lan/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'X-Lan': '1', 'X-Name': encodeURIComponent(get('avaye-lan-name')), 'X-Key': encodeURIComponent(get('avaye-lan-key')) }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { if (r.status === 401) throw new Error('key'); if (!r.ok) throw new Error('net'); return r.json(); })
-    .then(function (j) { db = j; online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(j); due(); refresh(); })
+    .then(function (j) { raw = j; db = view(j); online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(db); due(); refresh(); })
     .catch(function (e) { online = e.message === 'key' ? 'key' : false; refresh(); });
 }
-var send = function (op) { return api('op', op); };
+var send = function (op) {
+  var g = op.type === 'item' && groupOf(op.value.group);
+  if (g && g.salt) {
+    if (locked(g)) return;
+    var v = op.value; op = { type: 'item', value: { id: v.id, group: v.group, enc: seal(keys[g.id], v) } };
+  }
+  return api('op', op);
+};
 /* نوشتهٔ نیمه‌کاره با همگام‌سازی پاک نشود */
 function refresh() {
   var now = JSON.stringify([online, db]);
@@ -62,8 +159,10 @@ function draw() {
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
   else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما', '<input name="v" maxlength="60" required>') + '<button class="main">شروع</button></form></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
-    body = db.groups.map(function (g) { return btn('open', '👥 ' + esc(g.name), g.id, 'sh-tile'); }).join('') +
-      '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + '<button class="main">ساخت گروه</button></form></div>';
+    body = db.groups.map(function (g) { return btn('open', (g.salt ? (locked(g) ? '🔒 ' : '🔓 ') : '👥 ') + esc(g.name), g.id, 'sh-tile'); }).join('') +
+      '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + field('رمز گروه (خالی = همه می‌بینند)', '<input name="p" type="password" minlength="8" autocomplete="new-password">') + '<button class="main">ساخت گروه</button></form></div>';
+  } else if (locked(groupOf(group))) {
+    body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><form data-f="unlock">' + field('رمز گروه «' + esc(groupOf(group).name) + '»', '<input name="v" type="password" required>') + '<button class="main">باز کردن</button></form></div>';
   } else {
     var t = today(), e = editing && db.items.filter(function (i) { return i.id === editing; })[0] || { jy: t.jy, jm: t.jm, jd: t.jd };
     var num = function (name, label, v, min, max) { return field(label, '<input type="number" name="' + name + '" min="' + min + '" max="' + max + '" value="' + v + '" required>'); };
@@ -75,7 +174,7 @@ function draw() {
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
-    body = btn('back', '‹ همهٔ گروه‌ها', '') + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
+    body = btn('back', '‹ همهٔ گروه‌ها', '') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : '') + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
       list.filter(function (i) { return !i.done; }).map(row).join('') +
       (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
@@ -85,7 +184,7 @@ function draw() {
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
   page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
+    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER && online === true ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && db.ips && db.ips.length ? '<div class="card"><p>📱 عدد گوشی: <b dir="ltr">' + esc([].concat(db.ips).join('  یا  ')) + '</b></p></div>' : '') + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
 }
 function open() {
   if (!SERVER && saved()) {
@@ -99,6 +198,17 @@ function open() {
       var act = b.dataset.l, id = b.dataset.id;
       if (act === 'close' || act === 'net') { page.remove(); page = null; mark(false); if (act === 'net') window.Shared.open(); return; }
       if (act === 'rename') { var n = (prompt('اسم شما', get('avaye-lan-name')) || '').trim(); if (n) { put('avaye-lan-name', n.slice(0, 60)); api('data'); draw(); } return; }
+      if (act === 'copy') {
+        var box = document.createElement('textarea'), ok = false;
+        box.value = 'http://' + (db.pc || location.hostname) + ':8080/desktop.html#lan';
+        page.appendChild(box); box.select();
+        try { ok = document.execCommand('copy'); } catch (x) { /* کپی نشد */ }
+        box.remove();
+        if (ok) alert('لینک کپی شد. در پیام‌رسان بچسبانید و برای همکاران بفرستید.');
+        else prompt('این لینک را کپی کنید و برای همکاران بفرستید', box.value);
+        return;
+      }
+      if (act === 'lock') { delete keys[group]; keep(); db = view(raw); group = null; editing = null; }
       if (act === 'go') return connect(saved());
       if (act === 'retry') return api('data');
       if (act === 'open') group = id;
@@ -127,7 +237,16 @@ function open() {
       }
       else if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
       else if (kind === 'name') { put('avaye-lan-name', v); draw(); }
-      else if (kind === 'group') send({ type: 'group', value: { id: uid(), name: v } });
+      else if (kind === 'group') {
+        var g = { id: uid(), name: v }, pass = f.elements.p.value;
+        if (pass) { g.salt = hex(random()); keys[g.id] = derive(pass, g.salt); g.check = seal(keys[g.id], 'ok'); keep(); }
+        send({ type: 'group', value: g });
+      }
+      else if (kind === 'unlock') {
+        var target = groupOf(group), key = derive(f.elements.v.value, target.salt);
+        if (unseal(key, target.check) !== 'ok') return alert('رمز درست نیست.');
+        keys[group] = key; keep(); db = view(raw); draw();
+      }
       else {
         var q = f.elements, item = { id: editing || uid(), group: group, title: q.title.value.trim(), jy: +q.jy.value, jm: +q.jm.value, jd: +q.jd.value, time: q.time.value, daily: !!q.daily.value, to: q.to.value, high: !!q.high.value, done: false, by: get('avaye-lan-name') };
         editing = null; send({ type: 'item', value: item });
