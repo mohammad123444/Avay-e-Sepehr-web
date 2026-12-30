@@ -605,7 +605,7 @@ function yearCard() {
     var name = mo.name, m = C.spanSummary(state.plan, mo.start, mo.len, today(), holiday);
     return '<tr' + (mo.start === now.start ? ' class="on"' : '') + '><th>' + name + '</th>' + [fa(m.workDays), short(m.planned), short(m.done), short(m.over), fa(m.leave), fa(m.mission)].map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>';
   }).join('');
-  return '<div class="card wk-year"><h2>کارکرد سال ' + fa(now.year) + '</h2><table><thead><tr>' + ['ماه', 'روز موظفی', 'ساعت موظفی', 'کارکرد تا امروز', 'اضافه‌کاری', 'مرخصی', 'ماموریت'].map(function (t) { return '<th>' + t + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  return folded('wkyear', 'کارکرد سال ' + fa(now.year), '<table><thead><tr>' + ['ماه', 'روز موظفی', 'ساعت موظفی', 'کارکرد تا امروز', 'اضافه‌کاری', 'مرخصی', 'ماموریت'].map(function (t) { return '<th>' + t + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>').replace('class="card"', 'class="card wk-year"');
 }
 screens.work = function () {
   var p = state.plan, mo = shownMonth(mainCal()), m = C.spanSummary(p, mo.start, mo.len, today(), holiday);
@@ -662,7 +662,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۵.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۵.۲</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
