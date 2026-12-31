@@ -6,7 +6,7 @@ $file = Join-Path $root 'lan-data.json'
 $utf8 = New-Object Text.UTF8Encoding $false
 $db = @{ groups = @(); items = @() }
 if (Test-Path $file) { $j = [IO.File]::ReadAllText($file, $utf8) | ConvertFrom-Json; $db = @{ groups = @($j.groups); items = @($j.items) } }
-$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.mjs'='text/javascript'; '.css'='text/css'; '.png'='image/png'; '.webp'='image/webp'; '.woff2'='font/woff2'; '.wasm'='application/wasm'; '.webmanifest'='application/manifest+json' }
+$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.mjs'='text/javascript'; '.css'='text/css'; '.png'='image/png'; '.webp'='image/webp'; '.woff2'='font/woff2'; '.wasm'='application/wasm'; '.gz'='application/gzip'; '.webmanifest'='application/manifest+json' }
 
 function Send($s, $code, $type, [byte[]]$body) {
   $h = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $code`r`nContent-Type: $type`r`nContent-Length: $($body.Length)`r`nCache-Control: no-cache`r`nConnection: close`r`n`r`n")

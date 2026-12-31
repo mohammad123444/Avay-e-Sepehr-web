@@ -162,14 +162,13 @@ function grouped(list) {
 function startView() {
   var all = saved();
   var file = function (kind, text, attrs, cls) { return '<label class="' + cls + '">' + text + '<input type="file" class="lab-file" data-kind="' + kind + '" ' + attrs + '></label>'; };
-  /* شبکهٔ داخلی: خواندن عکس موتورِ اینترنتی می‌خواهد؛ فقط PDF */
-  if (window.LAN_MODE) return '<div class="lab-home"><div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">فایل PDF خودِ آزمایشگاه را انتخاب کنید (نه عکس یا اسکن).</p>' +
-    file('pdf', '📄 انتخاب فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick main') + '</div>' +
-    btn('history', 'آزمایش‌های ذخیره‌شده (' + (all ? all.length : '؟') + ')', 'main lab-wide') + '</div>';
+  var pc = !!window.DESKTOP && !!window.matchMedia && matchMedia('(pointer:fine)').matches;
   return '<div class="lab-home"><div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">هر آزمایش به زبان ساده توضیح داده می‌شود و موارد خارج از محدوده جدا نشان داده می‌شوند.</p>' +
+    /* رایانه: یک دکمه برای PDF و عکس؛ گوشی مثل قبل */
+    (pc ? file('any', '📄 دریافت فایل آزمایش (PDF یا عکس)', 'accept="application/pdf,.pdf,image/*"', 'lab-pick main') :
     file('camera', '📷 عکس گرفتن از برگه', 'accept="image/*" capture="environment"', 'lab-pick main') +
-    '<div class="two">' + file('photo', '🖼 عکس از گالری', 'accept="image/*"', 'lab-pick') + file('pdf', '📄 فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick') + '</div>' +
-    '<p class="soft lab-small">🔒 برگه روی همین گوشی خوانده می‌شود و ارسال نمی‌شود؛ نتیجه فقط با «ذخیره» می‌ماند. برای خواندن عکس، بار اول موتور خواندن (چند مگابایت) دانلود می‌شود.</p></div>' +
+    '<div class="two">' + file('photo', '🖼 عکس از گالری', 'accept="image/*"', 'lab-pick') + file('pdf', '📄 فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick') + '</div>') +
+    '<p class="soft lab-small">' + (pc ? '🔒 برگه روی همین رایانه خوانده می‌شود و ارسال نمی‌شود؛ نتیجه فقط با «ذخیره» می‌ماند.</p></div>' : '🔒 برگه روی همین گوشی خوانده می‌شود و ارسال نمی‌شود؛ نتیجه فقط با «ذخیره» می‌ماند. برای خواندن عکس، بار اول موتور خواندن (چند مگابایت) دانلود می‌شود.</p></div>') +
     btn('history', 'آزمایش‌های ذخیره‌شده (' + (all ? all.length : '؟') + ')', 'main lab-wide') +
     '<div class="card"><h2>برای خواندن دقیق‌تر</h2><ol class="lab-tips"><li>برگه را صاف بگذارید و از روبه‌رو عکس بگیرید.</li><li>نور کافی باشد و سایه روی برگه نیفتد.</li><li>همهٔ سطرها و ستون‌ها داخل کادر باشند.</li></ol></div></div>';
 }
@@ -292,7 +291,9 @@ async function load(file, age, female) {
   } catch (err) {
     if (mine !== job) return;
     console.error(err);
-    S.message = err.code === 'engine' ? 'موتور خواندن متن دریافت نشد. اینترنت (یا فیلترشکن) را بررسی کنید و دوباره امتحان کنید.'
+    S.message = err.code === 'picture' ? 'این قالب عکس باز نمی‌شود. آن را به JPG یا PNG تبدیل کنید.'
+      : err.code === 'engine' && window.LAN_MODE ? 'خواندن عکس روی رایانهٔ اصلی آماده نیست. به مسئول برنامه بگویید «دریافت موتور خواندن عکس» را اجرا کند.'
+      : err.code === 'engine' ? 'موتور خواندن متن دریافت نشد. اینترنت (یا فیلترشکن) را بررسی کنید و دوباره امتحان کنید.'
       : err.code === 'password' ? 'این PDF رمز دارد و باز نمی‌شود.' : err instanceof RangeError ? 'فایل خیلی بزرگ است.' : 'خواندن برگه انجام نشد. یک عکس یا فایل دیگر امتحان کنید.';
   }
   busy = ''; update();
@@ -571,7 +572,7 @@ document.addEventListener('change', function (e) {
     t.value = '';
     if (file) {
       // تا سن و جنسیت پرسیده می‌شود، موتور خواندنِ عکس آماده می‌شود
-      if (t.dataset.kind !== 'pdf') LabReader.warm();
+      if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) LabReader.warm();
       askPerson(file);
     }
   } else if (t.classList.contains('lab-num')) {

@@ -5,6 +5,9 @@ var LabReader = (function () {
 var SIDE = 2400, MAX_PAGES = 10, SMALL_AFTER = 3, SMALL_SIDE = 1600, MAX_AGAIN = 12, TEXT_PAGE = 40;
 var TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 var L = LabCore, loading = null;
+/* شبکهٔ داخلی بدون اینترنت: موتور از پوشهٔ ocr روی رایانهٔ اصلی خوانده می‌شود */
+var LOCAL = typeof window !== 'undefined' && window.LAN_MODE ? new URL('ocr', location.href).href : '';
+if (LOCAL) TESSERACT = LOCAL + '/tesseract.min.js';
 
 function fail(code) { var e = new Error(code); e.code = code; return e; }
 function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
@@ -23,7 +26,7 @@ function library() {
   return loading;
 }
 function oneWorker() {
-  return window.Tesseract.createWorker('eng')
+  return window.Tesseract.createWorker('eng', 1, LOCAL ? { workerPath: LOCAL + '/worker.min.js', corePath: LOCAL, langPath: LOCAL } : {})
     .then(function (w) { return w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: '300' }).then(function () { return w; }); });
 }
 /* چند خواننده کنار هم کار می‌کنند تا خواندن‌ها پشت سر هم نماند؛ گوشیِ ضعیف‌تر خوانندهٔ کمتری می‌گیرد */

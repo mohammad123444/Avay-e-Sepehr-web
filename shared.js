@@ -279,13 +279,14 @@ function draw() {
   } else if (s && view.at === 'members') {
     var owner = s.role === 'owner';
     title = 'اعضا و دعوت'; sub = 'گروه ' + s.name;
-    body = (owner ? card('<h3>دعوت نفر تازه</h3><p class="soft">دو قدم: اول دعوت‌نامه بسازید، بعد آن را برای طرف مقابل بفرستید. زمان فقط برای دعوت‌نامه است؛ گروه و اعضایش تا وقتی حذف نکنید می‌مانند.</p><form data-form="invite"><div class="sh-row">' +
+    var inviteCard = (owner ? card('<h3>دعوت نفر تازه</h3><p class="soft">دو قدم: اول دعوت‌نامه بسازید، بعد آن را برای طرف مقابل بفرستید. زمان فقط برای دعوت‌نامه است؛ گروه و اعضایش تا وقتی حذف نکنید می‌مانند.</p><form data-form="invite"><div class="sh-row">' +
         field('دعوت‌نامه تا چند روز کار کند؟', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
         field('چند نفر می‌توانند با آن عضو شوند؟', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div><button class="main">ساخت دعوت‌نامه</button></form><div id="sh-invite"></div>') :
-        '<p class="soft center">فقط مالک گروه می‌تواند دعوت بسازد.</p>') +
-      card('<h3>اعضای گروه</h3><div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
+        '<p class="soft center">فقط مالک گروه می‌تواند دعوت بسازد.</p>');
+    var people = card('<h3>اعضای گروه</h3><div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
       '<details class="card"><summary>تنظیمات گروه</summary>' + (owner ? '<form data-form="rename">' + field('نام گروه', '<input name="name" maxlength="80" required value="' + esc(s.name) + '">') + '<button class="pill">تغییر نام</button></form>' : '') +
         btn('leave', 'خروج از گروه', '', 'sh-danger') + (owner ? btn('drop', 'حذف گروه برای همه', '', 'sh-danger') : '') + '</details>';
+    body = window.DESKTOP ? '<div class="sh-cols"><section class="sh-main">' + inviteCard + '</section><aside class="sh-aside">' + people + '</aside></div>' : inviteCard + people;
   } else if (s) {
     title = s.name;
     var mine = itemsOf(s.id);
@@ -304,6 +305,15 @@ function draw() {
       (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ پایین اولین یادآوری را بسازید.')) +
       (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '');
     foot = '<div class="sh-foot">' + btn('new', '＋ یادآوری تازه', '', 'main') + '</div>';
+    if (window.DESKTOP) {
+      /* رایانه: فهرست در ستون اصلی، دکمه‌ها کنار آن */
+      body = '<div class="sh-cols"><section class="sh-main">' + (mine.length ? '<input type="search" data-find placeholder="🔎 جست‌وجو" aria-label="جست‌وجو">' : '') +
+        (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ «یادآوری تازه» اولین مورد را بسازید.')) +
+        (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '') +
+        '</section><aside class="sh-side">' + btn('new', '＋ یادآوری تازه', '', 'main') +
+        tile('members', '👥', s.role === 'owner' ? 'دعوت دیگران' : 'اعضای گروه', s.role === 'owner' ? 'خانواده یا همکاران را اضافه کنید' : 'ببینید چه کسانی هستند', '') + '</aside></div>';
+      foot = '';
+    }
   } else {
     var groups = data.spaces.filter(function (g) { return !g.gone; });
     sub = 'سلام ' + data.name;
@@ -316,7 +326,7 @@ function draw() {
       '<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label></aside></div>';
   }
   var top = view.at === 'home' || !data.uid;
-  page.innerHTML = '<div class="sh-in' + (view.at === 'home' && data.uid ? ' sh-home' : '') + '"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.Lan && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
+  page.innerHTML = '<div class="sh-in' + (view.at === 'home' && data.uid ? ' sh-home' : window.DESKTOP && data.uid ? ' sh-home sh-wide' + (s && (view.at === 'space' || view.at === 'members') ? '' : ' sh-narrow') : '') + '"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.Lan && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
     '<p class="sh-msg" role="status"></p>' + (data.uid ? '<button type="button" class="sh-sync" data-sh="sync"><span class="sh-status">' + esc(status) + '</span> 🔄</button>' : '') +
     (view.at === 'home' ? '<p class="soft center sh-note">🔒 متن یادآوری‌ها رمز می‌شود و فقط اعضای گروه می‌توانند بخوانند.</p>' : '') + foot + '</div>';
   if (s && view.at === 'members') members(s);
