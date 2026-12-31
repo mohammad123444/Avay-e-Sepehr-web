@@ -162,6 +162,10 @@ function grouped(list) {
 function startView() {
   var all = saved();
   var file = function (kind, text, attrs, cls) { return '<label class="' + cls + '">' + text + '<input type="file" class="lab-file" data-kind="' + kind + '" ' + attrs + '></label>'; };
+  /* شبکهٔ داخلی: خواندن عکس موتورِ اینترنتی می‌خواهد؛ فقط PDF */
+  if (window.LAN_MODE) return '<div class="lab-home"><div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">فایل PDF خودِ آزمایشگاه را انتخاب کنید (نه عکس یا اسکن).</p>' +
+    file('pdf', '📄 انتخاب فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick main') + '</div>' +
+    btn('history', 'آزمایش‌های ذخیره‌شده (' + (all ? all.length : '؟') + ')', 'main lab-wide') + '</div>';
   return '<div class="lab-home"><div class="card center"><h2>برگهٔ آزمایش را ساده بخوانید</h2><p class="soft">هر آزمایش به زبان ساده توضیح داده می‌شود و موارد خارج از محدوده جدا نشان داده می‌شوند.</p>' +
     file('camera', '📷 عکس گرفتن از برگه', 'accept="image/*" capture="environment"', 'lab-pick main') +
     '<div class="two">' + file('photo', '🖼 عکس از گالری', 'accept="image/*"', 'lab-pick') + file('pdf', '📄 فایل PDF', 'accept="application/pdf,.pdf"', 'lab-pick') + '</div>' +

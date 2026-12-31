@@ -229,6 +229,7 @@ function scene(code) {
 function isPC() { return !!window.DESKTOP && !!window.matchMedia && matchMedia('(pointer:fine)').matches; }
 function offTabs() {
   var h = state.hiddenTabs || [];
+  if (window.LAN_MODE) h = h.concat('weather'); /* هوا بدون اینترنت کار نمی‌کند */
   if (isPC()) return h.filter(function (x) { return x !== 'qibla'; }).concat(state.pcQibla ? [] : ['qibla']);
   return window.DESKTOP ? h : h.slice(0, 3); /* تنظیم قدیمی هم کمتر از ۵ منو نگذارد */
 }
@@ -678,17 +679,17 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : name === 'منوها' ? ' menus' : '') + '">' + html + '</section>' : html;
   };
-  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
+  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۸.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۹.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.</p><div class="set-group">' + menus + '</div>') +
     folded('mydata', 'پشتیبان و بازیابی', '<div class="set-group">' + row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
       row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>') + '</div>') +
-    (standalone ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
+    (standalone || window.LAN_MODE ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
     '<p class="soft center gap">🔒 اطلاعات فقط روی همین ' + (isPC() ? 'سیستم' : 'موبایل') + ' می‌ماند.</p>';
 };
@@ -962,6 +963,7 @@ function openOther(select) {
   };
   page.querySelector('#ow-no').onclick = function () {
     if (!row.dataset.otherDay) select.value = '0';
+    else note.hidden = false; /* زمان قبلی همچنان انتخاب است؛ دیده شود */
     page.remove();
   };
 }

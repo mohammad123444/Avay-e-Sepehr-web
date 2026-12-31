@@ -233,3 +233,6 @@ body.winbar{padding-top:42px}
   .sh-home .sh-side .sh-tile:hover{border-color:var(--a)}
   .sh-home .sh-side .sh-switch{margin:6px 0 0;background:transparent}
 }
+
+/* شبکهٔ داخلی: چیزهایی که اینترنت (یا https) لازم دارند */
+body.lan #gps,body.lan #online,body.lan [data-gcal],body.lan [data-outlook]{display:none!important}

@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="shared.css">
 <link rel="stylesheet" href="desktop.css">
 <script>window.DESKTOP = true;
+/* حالت شبکهٔ داخلی: وقتی برنامه از رایانهٔ اصلی باز شده (بدون اینترنت) */
+window.LAN_MODE = location.protocol === 'http:' && location.port === '8080';
 /* گوشی که عمودی شود به نسخهٔ موبایل برمی‌گردد */
 (function () {
 if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
@@ -29,6 +31,7 @@ check(); window.addEventListener('orientationchange', function () { setTimeout(c
 </script>
 </head>
 <body>
+<script>if (window.LAN_MODE) document.body.classList.add('lan');</script>
 <main id="view"></main>
 <div id="overlay" hidden></div>
 <div id="toast" role="status" hidden></div>

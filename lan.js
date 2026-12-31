@@ -122,7 +122,7 @@ function connect(v) { location.href = 'http://' + v + ':8080/desktop.html#lan'; 
 function saved() { return get('avaye-lan-ip') || address(window.LAN_SERVER); }
 function connectCard() {
   var ip = saved();
-  if (SERVER) return '<div class="card"><p>سرور پاسخ نمی‌دهد. پنجرهٔ سرور روی رایانه باز باشد.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
+  if (SERVER) return '<div class="card"><p>به رایانهٔ اصلی وصل نشد. روشن بودن آن و وصل بودن کابل شبکه را بررسی کنید.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
   var steps = '<div class="card"><p><b>رایانهٔ اصلی (فقط یک بار):</b></p>' +
     '<p>پوشهٔ برنامه را از زیپ خارج کنید، روی «راه‌اندازی» دوبار کلیک کنید و Yes را بزنید.</p></div>' +
     '<div class="card"><p><b>رایانه‌های دیگر:</b></p>' +
@@ -130,14 +130,30 @@ function connectCard() {
     '<p>یا نام یا عدد رایانهٔ اصلی را پایین بنویسید. هر دو رایانه باید در یک شبکه باشند و VPN خاموش باشد.</p></div>';
   return (ip ? '<div class="card">' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : steps) +
     '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، نام یا عدد تازه را بنویسید' : 'نام یا عدد رایانهٔ اصلی', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
-    '<div class="card"><p>وای‌فای یا رایانهٔ اصلی در دسترس نیست؟ بالای صفحه «اینترنت» را بزنید.</p></div>';
+    '<div class="card"><p>وصل نشد؟ رایانهٔ اصلی روشن باشد و کابل شبکه وصل باشد.</p></div>';
 }
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
 
+/* همه با یک نشانی (نام رایانهٔ اصلی) کار کنند؛ مرورگر دادهٔ «عدد» و «نام» را جدا نگه می‌دارد.
+   فقط وقتی هنوز چیزی ذخیره نشده و نام در این شبکه باز می‌شود. */
+var tried = false;
+function sameAddress(pc) {
+  if (tried || !SERVER || !pc) return;
+  tried = true;
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) || get('avaye-lan-name')) return;
+  var s = {};
+  try { s = JSON.parse(get('avaye-sepehr')) || {}; } catch (e) { /* خالی */ }
+  if (Object.keys(s.notes || {}).length || (s.plan && s.plan.enabled)) return;
+  var test = new Image();
+  test.onload = function () {
+    if (!get('avaye-lan-name') && !(page && page.contains(document.activeElement) && document.activeElement.value)) location.replace('http://' + pc + ':8080/desktop.html#lan');
+  };
+  test.src = 'http://' + pc + ':8080/icons/sepehr-180.png';
+}
 function api(path, body) {
   return fetch('/lan/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'X-Lan': '1', 'X-Name': encodeURIComponent(get('avaye-lan-name')), 'X-Key': encodeURIComponent(get('avaye-lan-key')) }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { if (r.status === 401) throw new Error('key'); if (!r.ok) throw new Error('net'); return r.json(); })
-    .then(function (j) { raw = j; db = view(j); online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(db); due(); refresh(); })
+    .then(function (j) { sameAddress(j.pc); raw = j; db = view(j); online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(db); due(); refresh(); })
     .catch(function (e) { online = e.message === 'key' ? 'key' : false; refresh(); });
 }
 var send = function (op) {
@@ -162,7 +178,7 @@ function draw() {
   var body = '';
   if (SERVER ? online === false && !db.groups.length : online !== true) body = connectCard();
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
-  else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما', '<input name="v" maxlength="60" required>') + '<button class="main">شروع</button></form></div>';
+  else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما (همکاران شما را با این اسم می‌بینند)', '<input name="v" maxlength="60" required autofocus placeholder="مثلاً: رضایی - حسابداری">') + '<button class="main">شروع</button></form></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
     body = db.groups.map(function (g) { return btn('open', (g.salt ? (locked(g) ? '🔒 ' : '🔓 ') : '👥 ') + esc(g.name), g.id, 'sh-tile'); }).join('') +
       '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + field('رمز گروه (خالی = همه می‌بینند)', '<input name="p" type="password" minlength="8" autocomplete="new-password">') + '<button class="main">ساخت گروه</button></form></div>';
@@ -189,7 +205,7 @@ function draw() {
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
   page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER && online === true ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && db.ips && db.ips.length ? '<div class="card"><p>💻 اگر لینک در رایانهٔ دیگر باز نشد، این عدد را آنجا بنویسید: <b dir="ltr">' + esc([].concat(db.ips).join('  ,  ')) + '</b></p></div>' : '') + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
+    (window.LAN_MODE ? '' : '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>') + (SERVER && online === true && get('avaye-lan-name') ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && get('avaye-lan-name') && db.ips && db.ips.length ? '<div class="card"><p>💻 اگر لینک در رایانهٔ دیگر باز نشد، این عدد را آنجا بنویسید: <b dir="ltr">' + esc([].concat(db.ips).join('  ,  ')) + '</b></p></div>' : '') + (SERVER && get('avaye-lan-name') ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
 }
 function open() {
   if (!SERVER && saved()) {
@@ -279,7 +295,6 @@ function due() {
 }
 window.Lan = { open: open };
 if (SERVER && !off()) {
-  if (!get('avaye-lan-name')) put('avaye-lan-name', 'همکار ' + (100 + Math.floor(Math.random() * 900)));
   open();
 }
 if (location.protocol === 'http:') { api('data'); setInterval(function () { if (!off()) api('data'); }, 5000); }

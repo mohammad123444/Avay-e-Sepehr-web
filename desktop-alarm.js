@@ -182,12 +182,25 @@
     ]) +
     '<p class="soft">برای زنگ‌خوردن آلارم، برنامه را نبندید (کوچک‌کردن اشکالی ندارد) و رایانه نباید در حالت خواب باشد.</p></div>';
 
+  if (window.LAN_MODE) window.DeskGuide = '<div class="guide">' +
+    part('رایانه‌های همکاران', [
+      'پوشهٔ «برای همکاران» را از رایانهٔ اصلی بگیرید.',
+      'روی «اینجا کلیک کنید» دوبار کلیک کنید. میان‌بر روی دسکتاپ می‌آید و با روشن شدن رایانه باز می‌شود.',
+      'بار اول اسم خود را بنویسید.'
+    ]) +
+    part('اگر وصل نشد', [
+      'رایانهٔ اصلی روشن باشد.',
+      'کابل شبکه وصل باشد.',
+      'اگر باز هم نشد، به مسئول شبکه بگویید.'
+    ]) +
+    '<p class="soft">برای زنگ خوردن: صفحه را نبندید (کوچک کردن اشکالی ندارد) و بعد از باز شدن یک بار داخل آن کلیک کنید تا صدا فعال شود.</p></div>';
+
   var install = null;
   window.addEventListener('beforeinstallprompt', function (e) { install = e; });
   var button = document.createElement('button');
-  button.type = 'button'; button.id = 'guide-open'; button.innerHTML = '<b>📘</b><span>راهنمای نصب</span>';
+  button.type = 'button'; button.id = 'guide-open'; button.innerHTML = '<b>📘</b><span>' + (window.LAN_MODE ? 'راهنما' : 'راهنمای نصب') + '</span>';
   button.onclick = function () {
-    window.AlarmApp.sheet('📘 نصب و راه‌اندازی', (install ? '<button type="button" class="main" id="guide-install">نصب همین حالا</button>' : '') + window.DeskGuide);
+    window.AlarmApp.sheet(window.LAN_MODE ? '📘 راهنمای شبکهٔ داخلی' : '📘 نصب و راه‌اندازی', (install ? '<button type="button" class="main" id="guide-install">نصب همین حالا</button>' : '') + window.DeskGuide);
     var now = document.getElementById('guide-install');
     if (now) now.onclick = function () { install.prompt(); install = null; now.remove(); };
   };
