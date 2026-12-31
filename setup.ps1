@@ -21,8 +21,10 @@ try {
   [void](New-Item -ItemType Directory -Force $team)
   Copy-Item (Join-Path $PSScriptRoot 'team.cmd') (Join-Path $team 'اینجا کلیک کنید.bat') -Force
   [IO.File]::WriteAllText((Join-Path $team 'آوای سپهر.url'), $link)
-  [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Startup')) 'آوای سپهر.url'), $link)
-  [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Desktop')) 'آوای سپهر.url'), $link)
+  # the manager's own shortcuts always use the same address, so the browser keeps the manager identity
+  $mine = "[InternetShortcut]`r`nURL=http://localhost:8080/desktop.html#lan`r`n"
+  [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Startup')) 'آوای سپهر.url'), $mine)
+  [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Desktop')) 'آوای سپهر.url'), $mine)
   # مطمئن می‌شود سرور واقعاً روشن شده است
   $ip = $null
   for ($i = 0; $i -lt 15 -and $null -eq $ip; $i++) {

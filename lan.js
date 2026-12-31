@@ -133,18 +133,17 @@ function address(v) {
 }
 var OFFLINE = '<div class="card"><p><b>⚠️ این رایانه به هیچ شبکه‌ای وصل نیست.</b></p><p>کابل شبکه (فیبر نوری) و روشن بودن تجهیزات شبکه را بررسی کنید. این صفحه خودش به‌روز می‌شود.</p></div>';
 /* مرورگر از صفحهٔ امن (https) اجازهٔ درخواست به شبکهٔ داخلی نمی‌دهد؛ پس خودِ صفحهٔ سرور باز می‌شود */
-function connect(v) { location.href = 'http://' + v + ':8080/desktop.html#lan'; }
+function connect(v, hash) { location.href = 'http://' + v + ':8080/desktop.html' + (hash || '#lan'); }
 function saved() { return address(get('avaye-lan-ip')) || address(window.LAN_SERVER); }
 function connectCard() {
   var ip = saved();
   if (!navigator.onLine && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return OFFLINE;
   if (SERVER) return '<div class="card"><p>به رایانهٔ اصلی وصل نشد. روشن بودن آن و وصل بودن کابل شبکه را بررسی کنید.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
-  var guide = '<div class="card"><p><b>سه قدم ساده</b></p>' +
-    '<p>۱. در پیام دعوت روی پیوند کلیک کنید.<br>۲. اسم خود را بنویسید.<br>۳. تمام!</p>' +
-    '<p>می‌خواهید گروه بسازید؟ اول به رایانهٔ اصلی وصل شوید (عدد آن را پایین بنویسید).</p></div>';
-  return guide + (ip ? '<div class="card"><p dir="ltr">' + esc(ip) + '</p>' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : '') +
-    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، کد دعوت تازه را بنویسید' : 'کد دعوت', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
-    '<div class="card"><p>وصل نشد؟ رایانهٔ اصلی روشن باشد و کابل فیبر وصل باشد.</p></div>';
+  return '<p class="ln-lead">هنوز وصل نیستید. <b>یکی</b> از این دو را انتخاب کنید:</p><div class="ln-two">' +
+    '<div class="card"><h3>👤 من مدیر هستم</h3><p>روی رایانهٔ اصلی و بعد از «راه‌اندازی»، این دکمه را بزنید.</p>' + btn('boss', 'ورود مدیر و ساخت گروه', '', 'main') +
+    '<p class="ln-note">اگر صفحهٔ خطا آمد: «راه‌اندازی» روی این رایانه اجرا نشده است. دکمهٔ برگشت را بزنید.</p></div>' +
+    '<div class="card"><h3>✉️ دعوت‌نامه دارم</h3><form data-f="ip">' + field('کل پیام دعوت را اینجا بچسبانید', '<input name="v" required placeholder="Ctrl + V">') + '<button class="main">پیوستن به گروه</button></form>' +
+    (ip ? btn('go', 'ورود دوباره به ' + esc(ip), '', 'sh-link') : '') + '</div></div>';
 }
 /* عددی که همین رایانه با آن وصل شده مطمئن‌تر است */
 function code() {
@@ -280,6 +279,7 @@ function open() {
       }
       if (act === 'lock') { delete keys[group]; keep(); db = view(raw); group = null; editing = null; }
       if (act === 'secure') return secure(groupOf(group));
+      if (act === 'boss') return connect('localhost');
       if (act === 'go') return navigator.onLine ? connect(saved()) : draw();
       if (act === 'retry') return api('data');
       if (act === 'open') group = id;
@@ -305,7 +305,7 @@ function open() {
         var ip = address(v);
         if (!ip) return alert('نشانی درست نیست. نمونه: 192.168.1.5');
         put('avaye-lan-ip', ip);
-        if (navigator.onLine) connect(ip); else draw();
+        if (navigator.onLine) connect(ip, (v.match(/#lanjoin=[a-z0-9]+(\.[0-9a-f]{128})?/) || [])[0]); else draw();
       }
       else if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
       else if (kind === 'name') { put('avaye-lan-name', v); draw(); }

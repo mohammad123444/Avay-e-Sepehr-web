@@ -294,3 +294,8 @@ nav#tabs #al-open,nav#tabs #guide-open{display:none}
 #sh-page.lan .ln-empty i{font-style:normal;font-size:44px}
 @media (min-width:700px){#sh-page.lan{padding-inline:128px 24px}}
 #sh-page.lan .ln-app>main{width:auto;max-width:none;margin:0;padding:0}
+#sh-page.lan .sh-in.ln-narrow{max-width:760px}
+#sh-page.lan .ln-lead{margin:4px 0;text-align:center;font-size:17px}
+#sh-page.lan .ln-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+#sh-page.lan .ln-two h3{font-size:18px}
+#sh-page.lan .ln-note{font-size:12px;color:var(--soft)}
