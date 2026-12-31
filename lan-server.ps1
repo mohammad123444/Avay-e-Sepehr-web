@@ -13,11 +13,27 @@ function Send($s, $code, $type, [byte[]]$body) {
   $s.Write($h, 0, $h.Length); $s.Write($body, 0, $body.Length)
 }
 
-$ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notlike '169.254.*' } | ForEach-Object { "$_" })
+# addresses of real adapters only (no VPN / virtual ones); adapters with a gateway first choice
+function Get-LanIps {
+  $main = @(); $other = @()
+  foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+    if ("$($n.OperationalStatus)" -ne 'Up' -or "$($n.NetworkInterfaceType)" -match 'Loopback|Tunnel|Ppp') { continue }
+    $p = $n.GetIPProperties()
+    $virtual = "$($n.Name) $($n.Description)" -match 'virtual|vpn|vmware|hyper-v|wireguard|wintun|tap-|tunnel'
+    $gate = @($p.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' -and "$($_.Address)" -ne '0.0.0.0' }).Count -gt 0
+    foreach ($u in $p.UnicastAddresses) {
+      $ip = "$($u.Address)"
+      if ($u.Address.AddressFamily -ne 'InterNetwork' -or $ip -like '169.254.*') { continue }
+      if ($gate -and -not $virtual) { $main += $ip } else { $other += $ip }
+    }
+  }
+  if ($main.Count) { return $main }
+  return $other
+}
 $seen = @{}
 function State {
   $names = @($seen.Keys | Where-Object { ((Get-Date) - $seen[$_]).TotalSeconds -lt 90 } | Sort-Object)
-  return @{ groups = @($db.groups); items = @($db.items); users = $names; ips = @($ips); pc = "$env:COMPUTERNAME" }
+  return @{ groups = @($db.groups); items = @($db.items); users = $names; ips = @(Get-LanIps); pc = "$env:COMPUTERNAME" }
 }
 # write to a temp file first, keep one backup per day (last 30)
 function Save {
@@ -65,7 +81,7 @@ function Serve($c) {
 $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Any), $Port
 $listener.Start()
 Write-Host "Server is running. Keep this window open. Type this address in the app:"
-[Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notlike '169.254.*' } | ForEach-Object { Write-Host "  $_    (or open http://$($_):$Port/desktop.html#lan )" }
+Get-LanIps | ForEach-Object { Write-Host "  $_    (or open http://$($_):$Port )" }
 $clients = New-Object Collections.ArrayList
 while ($true) {
   while ($listener.Pending()) { [void]$clients.Add(@{ c = $listener.AcceptTcpClient(); t = Get-Date }) }

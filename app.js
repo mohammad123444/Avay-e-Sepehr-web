@@ -225,7 +225,14 @@ function scene(code) {
   return '<div class="fx" aria-hidden="true">' + html + '</div>';
 }
 /* منوی خاموش‌شده هیچ اثری در برنامه ندارد (در موبایل حداکثر ۳ منو خاموش می‌شود) */
-function isOff(id) { var h = state.hiddenTabs || []; return (window.DESKTOP ? h : h.slice(0, 3)).indexOf(id) >= 0; }
+/* رایانه حسگر جهت ندارد: قبله‌نما آن‌جا پیش‌فرض خاموش است (گوشیِ افقی که صفحهٔ دسکتاپ را می‌بیند رایانه حساب نمی‌شود) */
+function isPC() { return !!window.DESKTOP && !!window.matchMedia && matchMedia('(pointer:fine)').matches; }
+function offTabs() {
+  var h = state.hiddenTabs || [];
+  if (isPC()) return h.filter(function (x) { return x !== 'qibla'; }).concat(state.pcQibla ? [] : ['qibla']);
+  return window.DESKTOP ? h : h.slice(0, 3); /* تنظیم قدیمی هم کمتر از ۵ منو نگذارد */
+}
+function isOff(id) { return offTabs().indexOf(id) >= 0; }
 window.AppOff = isOff;
 function hero() {
   var now = today(), j = C.d2j(now), sky = skyName(), n = isOff('prayer') ? null : nextPrayer(), list = occasionsOn(now);
@@ -256,6 +263,16 @@ function monthCard() {
   });
   return '<div class="card month-occ"><h2>مناسبت‌های ' + mo.name + '</h2>' + (rows || '<p class="soft">مناسبتی ثبت نشده است.</p>') + '</div>';
 }
+/* کارهای تیک‌خورده در بخش «انجام شده»؛ شمارهٔ هر کار همان جایش در فهرست اصلی است */
+var doneShut = false;
+function noteRow(n, i) {
+  return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + (n.on ? dayName(n.on) + ' · ' : '') + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
+}
+function doneBox(notes) {
+  var rows = notes.map(function (n, i) { return n.done ? noteRow(n, i) : ''; }).join(''), count = notes.filter(function (n) { return n.done; }).length;
+  return count ? '<details class="done-box"' + (doneShut ? '' : ' open') + '><summary>✅ انجام شده (' + fa(count) + ')</summary>' + rows + '</details>' : '';
+}
+document.addEventListener('toggle', function (e) { if (e.target.className === 'done-box') doneShut = !e.target.open; }, true);
 function dayCard() {
   var d = dates(selected), list = occasionsOn(selected), notes = notesOf(selected);
   var upcoming = Object.keys(state.notes).map(Number).filter(function (k) { return k >= today() && k !== selected; }).sort(function (a, b) { return a - b; })
@@ -267,9 +284,8 @@ function dayCard() {
   var title = WIDE.matches ? '<div class="row"><h2>یادداشت و کارها · ' + WEEK[C.weekday(selected)] + ' ' + dayName(selected) + '</h2>' + (selected === today() ? '' : '<button class="pill" data-today>امروز</button>') + '</div>' : '<h2>یادداشت و کارها</h2>';
   return head + (WIDE.matches || notes.length || upcoming.length ? '<div class="card">' + title : '') +
     (WIDE.matches ? '<form class="add"><input id="note" maxlength="200" placeholder="یادآوری تازه برای این روز" aria-label="متن یادآوری"><button type="button" data-bellnew aria-label="تنظیم زنگ" title="تنظیم زنگ">🔔</button><button type="submit">افزودن</button></form>' : '') +
-    notes.map(function (n, i) {
-      return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
-    }).join('') +
+    notes.map(function (n, i) { return n.done ? '' : noteRow(n, i); }).join('') +
+    doneBox(notes) +
     (upcoming.length ? '<p class="soft gap">پیشِ رو</p>' + upcoming.map(function (x) {
       return '<button class="link" data-jump="' + x[0] + '">' + dayName(x[0]) + ' · ' + esc(x[1].t) + '</button>';
     }).join('') : '') + (WIDE.matches || notes.length || upcoming.length ? '</div>' : '');
@@ -663,7 +679,7 @@ screens.more = function () {
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : name === 'منوها' ? ' menus' : '') + '">' + html + '</section>' : html;
   };
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].map(function (m) {
-    return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + ((state.hiddenTabs || []).indexOf(m[0]) < 0 ? ' checked' : '') + '>');
+    return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
   return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۸.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
@@ -674,12 +690,14 @@ screens.more = function () {
       row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>') + '</div>') +
     (standalone ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
-    '<p class="soft center gap">🔒 اطلاعات فقط روی همین گوشی می‌ماند.</p>';
+    '<p class="soft center gap">🔒 اطلاعات فقط روی همین ' + (isPC() ? 'سیستم' : 'موبایل') + ' می‌ماند.</p>';
 };
 
 document.addEventListener('change', function (e) {
   var id = e.target.dataset && e.target.dataset.menu;
   if (!id) return;
+  /* انتخاب قبله‌نمای رایانه جدا نگه داشته می‌شود و روی گوشی اثری ندارد */
+  if (id === 'qibla' && isPC()) { state.pcQibla = e.target.checked; save(); render(); return; }
   state.hiddenTabs = (state.hiddenTabs || []).filter(function (x) { return x !== id; });
   if (!e.target.checked) {
     /* در موبایل همیشه دست‌کم ۵ منو می‌ماند (۷ منوی قابل‌حذف + «بیشتر») */
@@ -750,8 +768,7 @@ function showFal(result) {
 
 function render() {
   applyTheme();
-  var off = state.hiddenTabs || [];
-  if (!window.DESKTOP) off = off.slice(0, 3); /* تنظیم قدیمی هم کمتر از ۵ منو نگذارد */
+  var off = offTabs();
   document.querySelectorAll('nav button').forEach(function (b) { b.hidden = off.indexOf(b.dataset.shared ? 'shared' : b.dataset.tab) >= 0; });
   if (off.indexOf(tab) >= 0) tab = document.querySelector('nav button[data-tab]:not([hidden])').dataset.tab;
   if (!screens[tab]) tab = 'calendar';
@@ -870,12 +887,14 @@ function askTime(button) {
   var head = function (t) { return '<h3>' + t + '</h3>'; };
   box.innerHTML = '<div class="ics-fields"><label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
     pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) + '</div>' +
-    head('ثبت در تقویم') + '<div class="ics-cals">' + pill('icsgo', '<b>📱</b>تقویم گوشی<small>با فایل</small>') + pill('gcal', '<b>📅</b>تقویم گوگل<small>بدون دانلود</small>') + '</div>' +
+    /* رایانه: دکمه‌های تقویم گوشی و گوگل نشان داده نمی‌شوند */
+    (isPC() ? '' : head('ثبت در تقویم') + '<div class="ics-cals">' + pill('icsgo', '<b>📱</b>تقویم گوشی<small>با فایل</small>') + pill('gcal', '<b>📅</b>تقویم گوگل<small>بدون دانلود</small>') + '</div>') +
     head('زنگ') + (isIOS() ? pill('alclock', '⏰ آلارم ساعت آیفون<small>با برنامهٔ بسته هم زنگ می‌زند · تا ۲۴ ساعت آینده</small>') + clockHelp() + pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') +
     (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') +
     pill('alarm', '⏰ زنگ همین برنامه<small>یک بار، وقتی برنامه باز است</small>') +
     '<details><summary>تنظیمات بیشتر</summary>' +
-    pick('before', 'زنگ زودتر (گوگل یا فایل)', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], [1440, '۱ روز قبل']]) +
+    pick('before', 'زنگ زودتر', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], ['other', 'زمانی دیگر…']]) +
+    '<p class="soft other-note" hidden><span></span> <button type="button" class="link" data-otheredit>تغییر</button></p>' +
     pill('outlook', 'تقویم Outlook') + '</details><span class="soft icsmsg" role="status"></span>';
   row.after(box);
   if (GOOGLE_CLIENT_ID) loadGoogle();
@@ -905,13 +924,62 @@ function icsFile(jdn, text, time, repeat, before) {
 /* آیفون و آیپد (آیپدِ تازه خود را Mac معرفی می‌کند) */
 function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
 function installed() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+/* «زمانی دیگر»: تاریخ و ساعت تازهٔ یادآوری در صفحه‌ای جدا */
+function reminderAt(button, early) {
+  var row = button.closest('.icsrow'), time = row.querySelector('input[type=time]').value.slice(0, 5), before = calendarOpt(button, 'before');
+  if (before === 'other') return { jdn: +row.dataset.otherDay, time: row.dataset.otherTime, before: 0 };
+  if (early || !/^\d\d:\d\d$/.test(time)) return { jdn: selected, time: time, before: +before };
+  /* زنگ خود برنامه: دقیقه‌های «زودتر» از ساعت کم می‌شود و اگر لازم شد به روز قبل می‌رود */
+  var minutes = +time.slice(0, 2) * 60 + +time.slice(3) - +before, back = minutes < 0 ? 1 : 0, two = function (n) { return ('0' + n).slice(-2); };
+  minutes += back * 1440;
+  return { jdn: selected - back, time: two(Math.floor(minutes / 60)) + ':' + two(minutes % 60), before: 0 };
+}
+function openOther(select) {
+  var row = select.closest('.icsrow'), day = +row.dataset.otherDay || selected, j = C.d2j(day), first = Math.min(j.jy, C.d2j(today()).jy);
+  var list = function (id, from, to, value, text) {
+    var h = '';
+    for (var v = from; v <= to; v++) h += '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>';
+    return '<select id="' + id + '">' + h + '</select>';
+  };
+  var page = document.createElement('div');
+  page.id = 'otherwhen';
+  page.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-label="زمانی دیگر"><h2>🗓 زمان تازهٔ یادآوری</h2>' +
+    '<div class="ow-date"><label>روز' + list('ow-d', 1, 31, j.jd) + '</label><label>ماه' + list('ow-m', 1, 12, j.jm, function (v) { return MONTHS[v - 1]; }) + '</label><label>سال' + list('ow-y', first, first + 5, j.jy) + '</label></div>' +
+    '<label>ساعت<input type="time" id="ow-t" value="' + (row.dataset.otherTime || row.querySelector('input[type=time]').value.slice(0, 5)) + '"></label>' +
+    '<p class="red" role="alert"></p><button type="button" class="main" id="ow-ok">ثبت زمان</button><button type="button" class="pill" id="ow-no">انصراف</button></div>';
+  document.body.appendChild(page);
+  var note = row.querySelector('.other-note');
+  page.querySelector('#ow-ok').onclick = function () {
+    var value = function (id) { return +page.querySelector(id).value; }, y = value('#ow-y'), m = value('#ow-m'), d = value('#ow-d');
+    var time = page.querySelector('#ow-t').value.slice(0, 5), error = page.querySelector('.red');
+    if (d > C.monthLength(y, m)) return void (error.textContent = 'این ماه چنین روزی ندارد.');
+    if (!/^\d\d:\d\d$/.test(time)) return void (error.textContent = 'ساعت را وارد کنید.');
+    var jdn = C.j2d(y, m, d), g = C.d2g(jdn);
+    if (new Date(g.gy, g.gm - 1, g.gd, +time.slice(0, 2), +time.slice(3)) <= new Date()) return void (error.textContent = 'این زمان گذشته است.');
+    row.dataset.otherDay = jdn; row.dataset.otherTime = time;
+    note.querySelector('span').textContent = '🗓 ' + WEEK[C.weekday(jdn)] + ' ' + fa(d) + ' ' + MONTHS[m - 1] + ' ' + fa(y) + '، ساعت ' + fa(time) + ' — حالا دکمهٔ زنگ یا تقویم را بزنید.';
+    note.hidden = false; page.remove();
+  };
+  page.querySelector('#ow-no').onclick = function () {
+    if (!row.dataset.otherDay) select.value = '0';
+    page.remove();
+  };
+}
+document.addEventListener('change', function (e) {
+  if (!e.target.matches('.icsrow [data-opt=before]')) return;
+  if (e.target.value === 'other') openOther(e.target);
+  else e.target.closest('.icsrow').querySelector('.other-note').hidden = true;
+});
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-otheredit]')) openOther(e.target.closest('.icsrow').querySelector('[data-opt=before]'));
+});
 function calendarOpt(button, name) { return button.closest('.icsrow').querySelector('[data-opt="' + name + '"]').value; }
 function calendarSaid(button, text) { button.closest('.icsrow').querySelector('.icsmsg').textContent = text; }
 /* آیفون: در برنامهٔ نصب‌شده منوی اشتراک‌گذاری، در Safari خودِ فایل تقویم؛ بقیه: دانلود */
 function addToCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.icsgo], time = button.closest('.icsrow').querySelector('input').value;
+  var note = notesOf(selected)[+button.dataset.icsgo], when = reminderAt(button, true), time = when.time;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
-  var ics = icsFile(selected, note.t, time.slice(0, 5), calendarOpt(button, 'repeat'), calendarOpt(button, 'before')), name = 'avaye-sepehr-reminder.ics';
+  var ics = icsFile(when.jdn, note.t, time.slice(0, 5), calendarOpt(button, 'repeat'), when.before), name = 'avaye-sepehr-reminder.ics';
   var openData = function () {
     window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
     calendarSaid(button, 'اگر صفحهٔ تقویم باز نشد، دکمهٔ «تقویم گوگل» را بزنید.');
@@ -959,9 +1027,9 @@ function shortcutHelp() {
 }
 /* آیفون: میان‌بر «زنگ سپهر» (یک بار در برنامهٔ Shortcuts ساخته می‌شود) یادآور را می‌سازد. ورودی: خط اول تاریخ و ساعت، خط دوم متن */
 function iosShortcut(button) {
-  var note = notesOf(selected)[+button.dataset.short], time = button.closest('.icsrow').querySelector('input').value;
+  var note = notesOf(selected)[+button.dataset.short], when2 = reminderAt(button), time = when2.time;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
-  var when = icsFile(selected, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{4})/)[1].replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/, '$1-$2-$3 $4:$5');
+  var when = icsFile(when2.jdn, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{4})/)[1].replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/, '$1-$2-$3 $4:$5');
   window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('زنگ سپهر') + '&input=text&text=' + encodeURIComponent(when + '\n' + note.t.replace(/\r?\n/g, ' '));
   calendarSaid(button, 'اگر چیزی باز نشد، اول میان‌بر «زنگ سپهر» را بسازید.');
 }
@@ -983,9 +1051,9 @@ function clockHelp() {
     '<p>صدای آلارم را در برنامهٔ ' + en('Clock') + ' عوض کنید: ' + en('Alarms') + ' ← آلارم ← ' + en('Sound') + '.</p></details>';
 }
 function iosClock(button) {
-  var note = notesOf(selected)[+button.dataset.alclock], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
+  var note = notesOf(selected)[+button.dataset.alclock], when = reminderAt(button), time = when.time;
   if (!note || !/^\d\d:\d\d$/.test(time)) return calendarSaid(button, 'ساعت را وارد کنید.');
-  var p = time.split(':'), g = C.d2g(selected), left = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) - new Date();
+  var p = time.split(':'), g = C.d2g(when.jdn), left = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) - new Date();
   if (left <= 0) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
   if (left > 86400000) return calendarSaid(button, 'آلارم ساعت آیفون تاریخ نمی‌گیرد. برای بیش از ۲۴ ساعت دیگر، «یادآور آیفون» را بزنید.');
   window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('آلارم سپهر') + '&input=text&text=' + encodeURIComponent(time + '\n' + note.t.replace(/[\r\n]+/g, ' '));
@@ -1029,16 +1097,16 @@ function googleSave(button, event) {
 }
 /* راه دوم: صفحهٔ آمادهٔ رویداد در تقویم گوگل (اینترنت می‌خواهد) */
 function googleCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.gcal], time = button.closest('.icsrow').querySelector('input').value;
+  var note = notesOf(selected)[+button.dataset.gcal], when = reminderAt(button, true), time = when.time;
   if (!note || !/^\d\d:\d\d/.test(time)) return;
-  var start = icsFile(selected, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{6})/)[1];
+  var start = icsFile(when.jdn, note.t, time.slice(0, 5)).match(/DTSTART:(\d{8}T\d{6})/)[1];
   var end = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8), +start.slice(9, 11), +start.slice(11, 13) + 15))
     .toISOString().replace(/[-:]|\.\d+Z/g, '');
   if (GOOGLE_CLIENT_ID) {
     var iso = function (v) { return v.replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/, '$1-$2-$3T$4:$5:$6'); };
     var zone = Intl.DateTimeFormat().resolvedOptions().timeZone, repeat = calendarOpt(button, 'repeat');
     var event = { summary: note.t, start: { dateTime: iso(start), timeZone: zone }, end: { dateTime: iso(end), timeZone: zone },
-      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: +calendarOpt(button, 'before') }] } };
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: when.before }] } };
     if (repeat) event.recurrence = ['RRULE:FREQ=' + repeat];
     return googleSave(button, event);
   }
@@ -1096,14 +1164,14 @@ function floatOpen(text) {
   pip.requestWindow({ width: 300, height: 180 }).then(function (w) { floating = w; ready(); }).catch(function () { toast('پنجرهٔ همیشه‌رو باز نشد.'); });
 }
 function setAlarm(button) {
-  var note = notesOf(selected)[+button.dataset.alarm], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
+  var note = notesOf(selected)[+button.dataset.alarm], when = reminderAt(button), time = when.time;
   if (!note || !/^\d\d:\d\d$/.test(time)) return;
   var sec = button.closest('.icsrow').querySelector('[data-sec]');
   if (sec) { try { localStorage.setItem('avaye-ringsec', Math.min(600, Math.max(1, Math.round(+sec.value) || 60))); } catch (e) { /* ذخیره نشد */ } }
-  var p = time.split(':'), g = C.d2g(selected);
+  var p = time.split(':'), g = C.d2g(when.jdn);
   if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
   if (button.closest('#overlay')) document.getElementById('overlay').hidden = true;
-  note.at = time; delete note.rang; note.done = false; save(); unlockSound();
+  note.at = time; delete note.rang; if (when.jdn === selected) delete note.on; else note.on = when.jdn; note.done = false; save(); unlockSound();
   floatOpen(time + ' — ' + note.t);
   if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
   render();
@@ -1112,9 +1180,10 @@ function setAlarm(button) {
 function checkAlarms() {
   var now = new Date(), due = [];
   var jdn = C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate());
-  [jdn - 1, jdn].forEach(function (k) {
-    notesOf(k).forEach(function (n) {
-      if (!n.at || n.rang || n.done) return;
+  Object.keys(state.notes).forEach(function (key) {
+    notesOf(key).forEach(function (n) {
+      var k = n.on || +key; /* روز زنگ می‌تواند با روز یادداشت فرق کند */
+      if (!n.at || n.rang || n.done || (k !== jdn && k !== jdn - 1)) return;
       var p = n.at.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (jdn - k), +p[0], +p[1]);
       if (at <= now) { n.rang = true; due.push(n); }
     });
@@ -1160,9 +1229,9 @@ if (window.DESKTOP) window.AlarmApp = {
 };
 /* تقویم Outlook روی وب (حساب مایکروسافت) */
 function outlookCalendar(button) {
-  var note = notesOf(selected)[+button.dataset.outlook], time = button.closest('.icsrow').querySelector('input').value.slice(0, 5);
+  var note = notesOf(selected)[+button.dataset.outlook], when = reminderAt(button), time = when.time;
   if (!note || !/^\d\d:\d\d$/.test(time)) return;
-  var p = time.split(':'), g = C.d2g(selected), start = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]);
+  var p = time.split(':'), g = C.d2g(when.jdn), start = new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]);
   window.open('https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=' + encodeURIComponent(note.t) +
     '&startdt=' + start.toISOString() + '&enddt=' + new Date(start.getTime() + 900000).toISOString(), '_blank', 'noopener');
 }
@@ -1195,7 +1264,7 @@ function cleanNotes(all) {
   Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
     if (!/^\d+$/.test(k) || !Array.isArray(all[k])) return;
     var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { var x = { t: n.t.slice(0, 200), done: n.done === true };
-      if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; }
+      if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; if (Number.isInteger(n.on)) x.on = n.on; }
       return x; });
     if (list.length) out[k] = list;
   });

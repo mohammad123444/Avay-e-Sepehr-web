@@ -83,7 +83,7 @@
   function pending() {
     var out = [];
     Object.keys(A.state().notes).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
-      notesOf(k).forEach(function (n, i) { if (n.at && !n.rang && !n.done && k >= today()) out.push({ day: k, i: i, n: n }); });
+      notesOf(k).forEach(function (n, i) { var day = n.on || k; if (n.at && !n.rang && !n.done && day >= today()) out.push({ day: day, key: k, i: i, n: n }); });
     });
     return out.sort(function (a, b) { return a.day - b.day || a.n.at.localeCompare(b.n.at); });
   }
@@ -91,7 +91,7 @@
     var box = $('al-list');
     if (!box) return;
     box.innerHTML = pending().map(function (x) {
-      return '<div class="note"><span><b>' + fa(x.n.at) + '</b> · ' + (x.day === today() ? 'امروز' : esc(dates(x.day).s)) + ' · ' + esc(x.n.t) + '</span><button type="button" data-al-off="' + x.day + ':' + x.i + '" aria-label="لغو آلارم">✕</button></div>';
+      return '<div class="note"><span><b>' + fa(x.n.at) + '</b> · ' + (x.day === today() ? 'امروز' : esc(dates(x.day).s)) + ' · ' + esc(x.n.t) + '</span><button type="button" data-al-off="' + x.key + ':' + x.i + '" aria-label="لغو آلارم">✕</button></div>';
     }).join('') || '<p class="soft">آلارمی تنظیم نشده است.</p>';
   }
 
@@ -136,7 +136,7 @@
       fillTones();
     } else if (b.dataset.alOff) {
       var p = b.dataset.alOff.split(':'), note = notesOf(+p[0])[+p[1]];
-      if (note) { delete note.at; save(); render(); fillList(); }
+      if (note) { delete note.at; delete note.on; save(); render(); fillList(); }
     }
   });
   document.addEventListener('change', function (e) {
@@ -220,4 +220,36 @@
   };
   box.querySelector('#welcome-skip').onclick = close;
   box.querySelector('#welcome-open').focus();
+})();
+
+/* دکمه‌های کوچک‌کردن و خروج بالای صفحه، در برنامهٔ نصب‌شده یا حالت تمام‌صفحه.
+   مرورگر اجازهٔ بردن پنجره به نوار وظیفه را نمی‌دهد؛ «کوچک‌کردن» از تمام‌صفحه بیرون می‌آید تا دکمه‌های خود ویندوز دیده شوند. */
+(function () {
+  if (!window.matchMedia || !matchMedia('(pointer:fine)').matches) return;
+  var bar = document.createElement('div');
+  bar.id = 'winbar';
+  bar.innerHTML = '<button type="button" id="win-close" aria-label="خروج" data-tip="خروج"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
+    '<button type="button" id="win-small" aria-label="کوچک‌کردن" data-tip="کوچک‌کردن"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>';
+  document.body.appendChild(bar);
+  var say = function (text) {
+    var t = document.getElementById('toast');
+    t.textContent = text; t.hidden = false;
+    setTimeout(function () { t.hidden = true; }, 6000);
+  };
+  var show = function () {
+    var on = !!document.fullscreenElement || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    bar.hidden = !on; document.body.classList.toggle('winbar', on);
+  };
+  bar.querySelector('#win-small').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (matchMedia('(display-mode: fullscreen)').matches) say('برای خروج از تمام‌صفحه کلید F11 را بزنید.');
+    else say('برای بردن برنامه به نوار وظیفه، دکمهٔ ─ بالای پنجره را بزنید.');
+  };
+  bar.querySelector('#win-close').onclick = function () {
+    window.close();
+    setTimeout(function () { say('مرورگر اجازهٔ بستن نداد؛ کلیدهای Alt + F4 را بزنید.'); }, 500);
+  };
+  document.addEventListener('fullscreenchange', show);
+  window.addEventListener('resize', show);
+  show();
 })();

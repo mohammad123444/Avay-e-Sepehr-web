@@ -279,9 +279,9 @@ function draw() {
   } else if (s && view.at === 'members') {
     var owner = s.role === 'owner';
     title = 'اعضا و دعوت'; sub = 'گروه ' + s.name;
-    body = (owner ? card('<h3>دعوت نفر تازه</h3><p class="soft">دعوت بسازید و در واتساپ، تلگرام یا پیامک بفرستید.</p><form data-form="invite"><details><summary>تنظیمات دعوت (۷ روز، ۵ نفر)</summary><div class="sh-row">' +
-        field('اعتبار', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
-        field('تعداد نفر', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div></details><button class="main">ساخت دعوت</button></form><div id="sh-invite"></div>') :
+    body = (owner ? card('<h3>دعوت نفر تازه</h3><p class="soft">دو قدم: اول دعوت‌نامه بسازید، بعد آن را برای طرف مقابل بفرستید.</p><form data-form="invite"><div class="sh-row">' +
+        field('تا چند روز معتبر باشد؟', '<select name="hours"><option value="24">۱ روز</option><option value="168" selected>۷ روز</option><option value="720">۳۰ روز</option></select>') +
+        field('چند نفر می‌توانند با آن عضو شوند؟', '<input name="uses" type="number" min="1" max="100" value="5">') + '</div><button class="main">ساخت دعوت‌نامه</button></form><div id="sh-invite"></div>') :
         '<p class="soft center">فقط مالک گروه می‌تواند دعوت بسازد.</p>') +
       card('<h3>اعضای گروه</h3><div id="sh-members"><p class="soft">در حال دریافت…</p></div>') +
       '<details class="card"><summary>تنظیمات گروه</summary>' + (owner ? '<form data-form="rename">' + field('نام گروه', '<input name="name" maxlength="80" required value="' + esc(s.name) + '">') + '<button class="pill">تغییر نام</button></form>' : '') +
@@ -315,7 +315,7 @@ function draw() {
       '<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label>';
   }
   var top = view.at === 'home' || !data.uid;
-  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.DESKTOP && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
+  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.Lan && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
     '<p class="sh-msg" role="status"></p>' + (data.uid ? '<button type="button" class="sh-sync" data-sh="sync"><span class="sh-status">' + esc(status) + '</span> 🔄</button>' : '') +
     (view.at === 'home' ? '<p class="soft center sh-note">🔒 متن یادآوری‌ها رمز می‌شود و فقط اعضای گروه می‌توانند بخوانند.</p>' : '') + foot + '</div>';
   if (s && view.at === 'members') members(s);
@@ -330,9 +330,18 @@ function members(s) {
     }).join('');
   }).catch(function (e) { say(e.message); });
 }
+function webLink(full) { return location.href.split('#')[0].replace(/desktop\.html|index\.html|\?.*$/g, '') + '#join=' + full; }
 function invite(s, code) {
-  var full = 'ys1.' + code + '.' + s.key, link = location.href.split('#')[0].replace(/desktop\.html|index\.html|\?.*$/g, '') + '#join=' + full;
-  return 'دعوت به گروه «' + s.name + '» در آوای سپهر.\nنسخهٔ وب: ' + link + '\nبرنامهٔ اندروید: کل این پیام را کپی کنید ← یادآورهای اشتراکی ← پیوستن با کد.\nyadavar://join/' + full;
+  var full = 'ys1.' + code + '.' + s.key;
+  return 'دعوت به گروه «' + s.name + '» در آوای سپهر\n\nفقط یکی از این دو راه را انجام دهید:\n\n۱) بدون برنامه (در مرورگر): این پیوند را باز کنید:\n' + webLink(full) +
+    '\n\n۲) با برنامهٔ اندروید: کل این پیام را کپی کنید، سپس در برنامه بروید به: یادآورهای اشتراکی ← پیوستن با کد\nyadavar://join/' + full;
+}
+function inviteBox(s, code, days, uses) {
+  return '<div class="sh-ready"><b>✅ دعوت‌نامه آماده است</b><small>تا ' + days + ' معتبر است · حداکثر ' + fa(uses) + ' نفر</small>' +
+    (navigator.share ? btn('send', 'ارسال دعوت‌نامه', '', 'main') + btn('copy', 'کپی دعوت‌نامه', '', 'sh-second') : btn('copy', 'کپی دعوت‌نامه', '', 'main')) +
+    btn('link', 'فقط کپی پیوند وب', ' data-link="' + esc(webLink('ys1.' + code + '.' + s.key)) + '"', 'sh-second') +
+    '<details><summary>دیدن متن دعوت‌نامه</summary><textarea readonly rows="10" aria-label="متن دعوت‌نامه">' + esc(invite(s, code)) + '</textarea></details>' +
+    '<p class="red">هر کس این دعوت‌نامه را داشته باشد می‌تواند عضو شود. فقط برای افراد مورد اعتماد بفرستید.</p></div>';
 }
 function fail(e) { say(e.message); }
 function clicked(e) {
@@ -350,7 +359,7 @@ function clicked(e) {
   else if (act === 'edit') view = { at: 'edit', space: view.space, id: id };
   else if (act === 'sync') return void sync();
   else if (act === 'remove') { if (!confirm('این یادآوری برای همهٔ اعضا حذف شود؟')) return; change(id, function () {}, true); return later(); }
-  else if (act === 'copy') return void navigator.clipboard.writeText(page.querySelector('#sh-invite textarea').value).then(function () { say('کپی شد.'); }, function () { say('متن را دستی کپی کنید.'); });
+  else if (act === 'copy' || act === 'link') return void navigator.clipboard.writeText(act === 'link' ? b.dataset.link : page.querySelector('#sh-invite textarea').value).then(function () { b.textContent = '✓ کپی شد'; say('کپی شد.'); }, function () { var d = page.querySelector('#sh-invite details'); d.open = true; d.querySelector('textarea').select(); say('متن را دستی کپی کنید.'); });
   else if (act === 'send') return void navigator.share({ text: page.querySelector('#sh-invite textarea').value }).catch(function () {});
   else if (act === 'leave' || act === 'drop' || act === 'kick') {
     if (!confirm(act === 'leave' ? 'از گروه خارج می‌شوید؟' : act === 'drop' ? 'گروه برای همه حذف شود؟' : 'این عضو حذف شود؟')) return;
@@ -401,10 +410,12 @@ function submitted(e) {
       Object.assign(old, { name: got.name, key: m[2], rev: 0, gone: false }); keep(); view = { at: 'space', space: got.id }; draw(); sync();
     }));
   } else if (kind === 'invite') {
-    busy(rpc('create_invite', { p_space: s.id, p_hours: +f.hours.value, p_max_uses: +f.uses.value || 1 }).then(function (code) {
+    var days = f.hours.options[f.hours.selectedIndex].text, uses = +f.uses.value || 1;
+    busy(rpc('create_invite', { p_space: s.id, p_hours: +f.hours.value, p_max_uses: uses }).then(function (code) {
       var box = page.querySelector('#sh-invite');
-      box.innerHTML = '<textarea readonly rows="6">' + esc(invite(s, code)) + '</textarea>' + btn('copy', 'کپی') + (navigator.share ? btn('send', 'ارسال') : '') + '<p class="red">هر کس این متن را داشته باشد می‌تواند عضو شود. فقط برای افراد مورد اعتماد بفرستید.</p>';
-      say('دعوت آماده است.');
+      box.innerHTML = inviteBox(s, code, days, uses);
+      box.scrollIntoView({ block: 'nearest' });
+      say('');
     }));
   } else if (kind === 'rename') {
     var n = f.name.value.trim();

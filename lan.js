@@ -1,7 +1,9 @@
 /* یادآورهای شبکهٔ داخلی (نسخهٔ دسکتاپ): داده روی رایانهٔ سرور می‌ماند، بدون اینترنت */
 (function () {
 'use strict';
-if (!window.DESKTOP) return;
+/* فقط رایانه: روی موبایل و تبلت (حتی در حالت افقی) شبکهٔ داخلی وجود ندارد */
+var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Macintosh|Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (!window.DESKTOP || MOBILE) return;
 var C = window.Core, page = null, db = { groups: [], items: [] }, group = null, editing = null, online = false, last = '';
 var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 var put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ذخیره نشد */ } };
@@ -121,12 +123,13 @@ function saved() { return get('avaye-lan-ip') || address(window.LAN_SERVER); }
 function connectCard() {
   var ip = saved();
   if (SERVER) return '<div class="card"><p>سرور پاسخ نمی‌دهد. پنجرهٔ سرور روی رایانه باز باشد.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
-  var steps = '<div class="card"><p><b>برای وصل شدن گوشی:</b></p>' +
-    '<p>۱. گوشی را به وای‌فای شرکت وصل کنید و فیلترشکن را خاموش کنید.</p>' +
-    '<p>۲. روی رایانهٔ اصلی شرکت «آوای سپهر» را باز کنید و «اشتراکی» را بزنید. بالای صفحه «عدد گوشی» نوشته شده است.</p>' +
-    '<p>۳. همان عدد را اینجا بنویسید و «اتصال» را بزنید.</p></div>';
+  var steps = '<div class="card"><p><b>رایانهٔ اصلی (فقط یک بار):</b></p>' +
+    '<p>پوشهٔ برنامه را از زیپ خارج کنید، روی «راه‌اندازی» دوبار کلیک کنید و Yes را بزنید.</p></div>' +
+    '<div class="card"><p><b>رایانه‌های دیگر:</b></p>' +
+    '<p>پوشهٔ «برای همکاران» را از رایانهٔ اصلی بیاورید و روی «اینجا کلیک کنید» دوبار کلیک کنید. همین!</p>' +
+    '<p>یا نام یا عدد رایانهٔ اصلی را پایین بنویسید. هر دو رایانه باید در یک شبکه باشند و VPN خاموش باشد.</p></div>';
   return (ip ? '<div class="card">' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : steps) +
-    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، عدد تازه را بنویسید' : 'عدد را اینجا بنویسید', '<input name="v" dir="ltr" inputmode="decimal" required>') + '<button class="main">اتصال</button></form></div>' +
+    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، نام یا عدد تازه را بنویسید' : 'نام یا عدد رایانهٔ اصلی', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
     '<div class="card"><p>وای‌فای یا رایانهٔ اصلی در دسترس نیست؟ بالای صفحه «اینترنت» را بزنید.</p></div>';
 }
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
@@ -186,7 +189,7 @@ function draw() {
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
   page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER && online === true ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && db.ips && db.ips.length ? '<div class="card"><p>📱 عدد گوشی: <b dir="ltr">' + esc([].concat(db.ips).join('  یا  ')) + '</b></p></div>' : '') + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
+    '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>' + (SERVER && online === true ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && db.ips && db.ips.length ? '<div class="card"><p>💻 اگر لینک در رایانهٔ دیگر باز نشد، این عدد را آنجا بنویسید: <b dir="ltr">' + esc([].concat(db.ips).join('  ,  ')) + '</b></p></div>' : '') + (SERVER ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
 }
 function open() {
   if (!SERVER && saved()) {

@@ -23,8 +23,15 @@ try {
   [IO.File]::WriteAllText((Join-Path $team 'آوای سپهر.url'), $link)
   [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Startup')) 'آوای سپهر.url'), $link)
   [IO.File]::WriteAllText((Join-Path ([Environment]::GetFolderPath('Desktop')) 'آوای سپهر.url'), $link)
-  $ip = ([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notlike '169.254.*' }) -join '  ,  '
-  Say "آماده شد.`n`nبرای رایانه‌های دیگر: پوشهٔ «برای همکاران» را به آن‌ها بدهید تا روی «اینجا کلیک کنید» دوبار کلیک کنند.`n`nبرای گوشی، این عدد را وارد کنید:`n$ip"
+  # مطمئن می‌شود سرور واقعاً روشن شده است
+  $ip = $null
+  for ($i = 0; $i -lt 15 -and $null -eq $ip; $i++) {
+    Start-Sleep -Seconds 1
+    try { $ip = @((Invoke-RestMethod 'http://127.0.0.1:8080/lan/data' -Headers @{ 'X-Lan' = '1' } -TimeoutSec 3).ips) -join '  ,  ' }
+    catch { if ($_.Exception.Response.StatusCode.value__ -eq 401) { $ip = '(ipconfig)' } }
+  }
+  if ($null -eq $ip) { throw 'سرور روشن نشد' }
+  Say "آماده شد.`n`nبرای رایانه‌های دیگر: پوشهٔ «برای همکاران» را به آن‌ها بدهید تا روی «اینجا کلیک کنید» دوبار کلیک کنند.`n`nاگر پوشه کار نکرد، در رایانهٔ دیگر این عدد را بنویسید:`n$ip"
 } catch {
   Say "راه‌اندازی انجام نشد. از این پیغام عکس بگیرید:`n`n$_"
 }
