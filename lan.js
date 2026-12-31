@@ -113,24 +113,45 @@ db = view(raw);
 var SERVER = location.protocol === 'http:' && location.port === '8080';
 /* «192.168.1.5» (با رقم فارسی یا انگلیسی) را به نشانی کامل تبدیل می‌کند */
 function address(v) {
-  v = String(v || '').replace(/[۰-۹٠-٩]/g, function (d) { return d.charCodeAt(0) & 15; })
+  v = String(v || '').replace(/[۰-۹٠-٩]/g, function (d) { return d.charCodeAt(0) & 15; });
+  var found = v.match(/(\d{1,3}\.){3}\d{1,3}/);
+  if (found) v = found[0];
+  v = v
     .replace(/[٫،,]/g, '.').replace(/\s/g, '').replace(/^https?:\/\//i, '').split(/[\/#?]/)[0].replace(/:8080$/, '');
-  return /^(\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.local)?)$/i.test(v) ? v : '';
+  /* عدد خالی مثل 8080 را مرورگر نشانی 0.0.31.144 می‌خواند؛ پس فقط IP کامل یا نام دارای حرف */
+  if (/^[\d.]+$/.test(v)) {
+    var p = v.split('.');
+    return p.length === 4 && p.every(function (n) { return n !== '' && +n < 256; }) && +p[0] > 0 && +p[0] < 224 ? v : '';
+  }
+  return /^(?=.*[a-z])[a-z0-9-]+(\.local)?$/i.test(v) ? v : '';
 }
+var OFFLINE = '<div class="card"><p><b>⚠️ این رایانه به هیچ شبکه‌ای وصل نیست.</b></p><p>کابل شبکه (فیبر نوری) و روشن بودن تجهیزات شبکه را بررسی کنید. این صفحه خودش به‌روز می‌شود.</p></div>';
 /* مرورگر از صفحهٔ امن (https) اجازهٔ درخواست به شبکهٔ داخلی نمی‌دهد؛ پس خودِ صفحهٔ سرور باز می‌شود */
 function connect(v) { location.href = 'http://' + v + ':8080/desktop.html#lan'; }
-function saved() { return get('avaye-lan-ip') || address(window.LAN_SERVER); }
+function saved() { return address(get('avaye-lan-ip')) || address(window.LAN_SERVER); }
 function connectCard() {
   var ip = saved();
+  if (!navigator.onLine && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return OFFLINE;
   if (SERVER) return '<div class="card"><p>به رایانهٔ اصلی وصل نشد. روشن بودن آن و وصل بودن کابل شبکه را بررسی کنید.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
-  var steps = '<div class="card"><p><b>رایانهٔ اصلی (فقط یک بار):</b></p>' +
-    '<p>پوشهٔ برنامه را از زیپ خارج کنید، روی «راه‌اندازی» دوبار کلیک کنید و Yes را بزنید.</p></div>' +
-    '<div class="card"><p><b>رایانه‌های دیگر:</b></p>' +
-    '<p>پوشهٔ «برای همکاران» را از رایانهٔ اصلی بیاورید و روی «اینجا کلیک کنید» دوبار کلیک کنید. همین!</p>' +
-    '<p>یا نام یا عدد رایانهٔ اصلی را پایین بنویسید. هر دو رایانه باید در یک شبکه باشند و VPN خاموش باشد.</p></div>';
-  return (ip ? '<div class="card">' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : steps) +
-    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، نام یا عدد تازه را بنویسید' : 'نام یا عدد رایانهٔ اصلی', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
-    '<div class="card"><p>وصل نشد؟ رایانهٔ اصلی روشن باشد و کابل شبکه وصل باشد.</p></div>';
+  var guide = '<div class="card"><p><b>سه قدم ساده</b></p>' +
+    '<p>۱. در پیام دعوت روی پیوند کلیک کنید.<br>۲. اسم خود را بنویسید.<br>۳. تمام!</p>' +
+    '<p>دعوت تلفنی است؟ عدد را پایین بنویسید و «اتصال» را بزنید.</p></div>';
+  return guide + (ip ? '<div class="card"><p dir="ltr">' + esc(ip) + '</p>' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : '') +
+    '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، کد دعوت تازه را بنویسید' : 'کد دعوت', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
+    '<div class="card"><p>وصل نشد؟ رایانهٔ اصلی روشن باشد و کابل فیبر وصل باشد.</p></div>';
+}
+/* عددی که همین رایانه با آن وصل شده مطمئن‌تر است */
+function code() {
+  var h = location.hostname;
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(h) && h.indexOf('127.') !== 0 ? h : [].concat(db.ips || [])[0] || db.pc || h;
+}
+function inviteText() {
+  return 'دعوت به «آوای سپهر»\n۱) روی این پیوند کلیک کنید:\nhttp://' + code() + ':8080\n۲) اسم خود را بنویسید. تمام!';
+}
+function inviteCard() {
+  return '<div class="card"><p><b>دعوت همکاران</b></p>' + btn('copy', '📋 کپی دعوت (در پیام‌رسان بچسبانید)', '', 'main') +
+    '<p>📞 تلفنی بگویید: «در Chrome یا Edge، بالای صفحه بنویس و Enter بزن»</p><p style="font-size:1.6em;text-align:center"><b dir="ltr">' + esc(code()) + ':8080</b></p>' +
+    '<p>اگر گروه رمز دارد، رمز را جداگانه بگویید.</p></div>';
 }
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
 
@@ -164,6 +185,19 @@ var send = function (op) {
   }
   return api('op', op);
 };
+/* گروهِ بدون رمزِ قبلی: رمز می‌گیرد و یادآورهایش دوباره، رمزشده، ذخیره می‌شوند */
+function secure(g) {
+  if (!g || g.salt || online !== true) return;
+  var pass = prompt('رمز تازهٔ گروه (دست‌کم ۸ حرف). اگر فراموش شود، یادآورها باز نمی‌شوند.') || '';
+  if (!pass) return;
+  if (pass.length < 8) return alert('رمز باید دست‌کم ۸ حرف باشد.');
+  var salt = hex(random()), key = derive(pass, salt);
+  var old = db.items.filter(function (i) { return i.group === g.id; });
+  keys[g.id] = key; keep();
+  api('op', { type: 'group', value: { id: g.id, name: g.name, salt: salt, check: seal(key, 'ok') } }).then(function () {
+    return old.reduce(function (p, i) { return p.then(function () { return send({ type: 'item', value: i }); }); }, Promise.resolve());
+  }).then(draw);
+}
 /* نوشتهٔ نیمه‌کاره با همگام‌سازی پاک نشود */
 function refresh() {
   var now = JSON.stringify([online, db]);
@@ -178,10 +212,10 @@ function draw() {
   var body = '';
   if (SERVER ? online === false && !db.groups.length : online !== true) body = connectCard();
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
-  else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما (همکاران شما را با این اسم می‌بینند)', '<input name="v" maxlength="60" required autofocus placeholder="مثلاً: رضایی - حسابداری">') + '<button class="main">شروع</button></form></div>';
+  else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما (همکاران شما را با این اسم می‌بینند)', '<input name="v" maxlength="60" required autofocus placeholder="مثلاً: رضایی - حسابداری">') + '<button class="main">شروع</button></form><p>💡 برای دفعهٔ بعد: کلیدهای <b dir="ltr">Ctrl + D</b> را بزنید تا این صفحه در مرورگر نشان شود.</p></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
     body = db.groups.map(function (g) { return btn('open', (g.salt ? (locked(g) ? '🔒 ' : '🔓 ') : '👥 ') + esc(g.name), g.id, 'sh-tile'); }).join('') +
-      '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + field('رمز گروه (خالی = همه می‌بینند)', '<input name="p" type="password" minlength="8" autocomplete="new-password">') + '<button class="main">ساخت گروه</button></form></div>';
+      '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + field('رمز گروه (دست‌کم ۸ حرف)', '<input name="p" type="password" minlength="8" required autocomplete="new-password">') + '<button class="main">ساخت گروه</button></form></div>';
   } else if (locked(groupOf(group))) {
     body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><form data-f="unlock">' + field('رمز گروه «' + esc(groupOf(group).name) + '»', '<input name="v" type="password" required>') + '<button class="main">باز کردن</button></form></div>';
   } else {
@@ -195,7 +229,7 @@ function draw() {
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
-    body = btn('back', '‹ همهٔ گروه‌ها', '') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : '') + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
+    body = btn('back', '‹ همهٔ گروه‌ها', '') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
       list.filter(function (i) { return !i.done; }).map(row).join('') +
       (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
@@ -205,12 +239,9 @@ function draw() {
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
   page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    (window.LAN_MODE ? '' : '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>') + (SERVER && online === true && get('avaye-lan-name') ? '<div class="card">' + btn('copy', '📋 کپی لینک برای همکاران', '', 'main') + '</div>' : '') + (SERVER && get('avaye-lan-name') && db.ips && db.ips.length ? '<div class="card"><p>💻 اگر لینک در رایانهٔ دیگر باز نشد، این عدد را آنجا بنویسید: <b dir="ltr">' + esc([].concat(db.ips).join('  ,  ')) + '</b></p></div>' : '') + (SERVER && get('avaye-lan-name') ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
+    (window.LAN_MODE ? '' : '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>') + (SERVER && online === true && get('avaye-lan-name') ? inviteCard() : '') + (SERVER && get('avaye-lan-name') ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
 }
 function open() {
-  if (!SERVER && saved()) {
-    try { if (!sessionStorage.getItem('avaye-lan-auto')) { sessionStorage.setItem('avaye-lan-auto', '1'); return connect(saved()); } } catch (e) { /* دکمهٔ اتصال هست */ }
-  }
   if (!page) {
     page = document.createElement('div'); page.id = 'sh-page';
     page.addEventListener('click', function (e) {
@@ -221,16 +252,17 @@ function open() {
       if (act === 'rename') { var n = (prompt('اسم شما', get('avaye-lan-name')) || '').trim(); if (n) { put('avaye-lan-name', n.slice(0, 60)); api('data'); draw(); } return; }
       if (act === 'copy') {
         var box = document.createElement('textarea'), ok = false;
-        box.value = 'http://' + (db.pc || location.hostname) + ':8080/desktop.html#lan';
+        box.value = inviteText();
         page.appendChild(box); box.select();
         try { ok = document.execCommand('copy'); } catch (x) { /* کپی نشد */ }
         box.remove();
-        if (ok) alert('لینک کپی شد. در پیام‌رسان بچسبانید و برای همکاران بفرستید.');
-        else prompt('این لینک را کپی کنید و برای همکاران بفرستید', box.value);
+        if (ok) alert('پیام دعوت کپی شد. در پیام‌رسان داخلی بچسبانید و بفرستید.');
+        else prompt('این متن را کپی کنید و برای همکاران بفرستید', box.value);
         return;
       }
       if (act === 'lock') { delete keys[group]; keep(); db = view(raw); group = null; editing = null; }
-      if (act === 'go') return connect(saved());
+      if (act === 'secure') return secure(groupOf(group));
+      if (act === 'go') return navigator.onLine ? connect(saved()) : draw();
       if (act === 'retry') return api('data');
       if (act === 'open') group = id;
       if (act === 'back') { group = null; editing = null; }
@@ -254,13 +286,15 @@ function open() {
       if (kind === 'ip') {
         var ip = address(v);
         if (!ip) return alert('نشانی درست نیست. نمونه: 192.168.1.5');
-        put('avaye-lan-ip', ip); connect(ip);
+        put('avaye-lan-ip', ip);
+        if (navigator.onLine) connect(ip); else draw();
       }
       else if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
       else if (kind === 'name') { put('avaye-lan-name', v); draw(); }
       else if (kind === 'group') {
         var g = { id: uid(), name: v }, pass = f.elements.p.value;
-        if (pass) { g.salt = hex(random()); keys[g.id] = derive(pass, g.salt); g.check = seal(keys[g.id], 'ok'); keep(); }
+        if (pass.length < 8) return alert('رمز باید دست‌کم ۸ حرف باشد.');
+        g.salt = hex(random()); keys[g.id] = derive(pass, g.salt); g.check = seal(keys[g.id], 'ok'); keep();
         send({ type: 'group', value: g });
       }
       else if (kind === 'unlock') {
@@ -305,6 +339,7 @@ function due() {
   });
 }
 window.Lan = { open: open };
+['online', 'offline'].forEach(function (n) { window.addEventListener(n, function () { if (page) draw(); }); });
 if (SERVER && !off()) {
   open();
 }
