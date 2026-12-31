@@ -64,6 +64,23 @@ function Serve($c) {
       $buf = New-Object byte[] $n; $got = 0
       while ($got -lt $n) { $r = $s.Read($buf, $got, $n - $got); if ($r -le 0) { return }; $got += $r }
       $op = $utf8.GetString($buf) | ConvertFrom-Json
+      # who is asking: hash of the browser secret
+      $me = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes("$($h['X-Uid'])"))).Replace('-', '').ToLower()
+      if (-not $h['X-Uid']) { Send $s '403 Forbidden' 'text/plain' @(); return }
+      $old = $null
+      if ($op.type -eq 'group') { $old = $db.groups | Where-Object { $_.id -eq $op.value.id } }
+      if ($op.type -eq 'item') { $old = $db.items | Where-Object { $_.id -eq $op.value.id } }
+      if ($op.type -eq 'del') { $old = $db.items | Where-Object { $_.id -eq $op.id } }
+      $ok = -not $old -or -not $old.owner -or $old.owner -eq $me
+      if ($op.type -eq 'del' -and $old) {
+        $boss = ($db.groups | Where-Object { $_.id -eq $old.group }).owner
+        $ok = $old.owner -eq $me -or $boss -eq $me
+      }
+      if (-not $ok) { Send $s '403 Forbidden' 'text/plain' @(); return }
+      if ($op.type -ne 'del') {
+        $owner = if ($old) { $old.owner } else { $me }
+        $op.value | Add-Member -NotePropertyName owner -NotePropertyValue $owner -Force
+      }
       if ($op.type -eq 'group') { $db.groups = @($db.groups | Where-Object { $_.id -ne $op.value.id }) + $op.value }
       if ($op.type -eq 'item') { $db.items = @($db.items | Where-Object { $_.id -ne $op.value.id }) + $op.value }
       if ($op.type -eq 'del') { $db.items = @($db.items | Where-Object { $_.id -ne $op.id }) }

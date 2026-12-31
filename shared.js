@@ -16,7 +16,9 @@ function keep() { try { localStorage.setItem(STORE, JSON.stringify(data)); } cat
 var server = function () { var s = window.SHARED_SERVER || {}; return s.url && s.key ? { url: s.url.replace(/\/+$/, ''), key: s.key, built: true } : { url: data.url, key: data.key }; };
 var space = function (id) { return data.spaces.filter(function (s) { return s.id === id; })[0]; };
 var item = function (id) { return data.items.filter(function (i) { return i.id === id; })[0]; };
-var canChange = function (i) { return (space(i.space) || {}).role === 'owner' || !i.by || i.by === data.uid; };
+/* ویرایش فقط برای سازنده؛ مدیر (مالک گروه) فقط می‌تواند پیام دیگران را حذف کند */
+var canChange = function (i) { return !i.by || i.by === data.uid; };
+var canDelete = function (i) { return canChange(i) || (space(i.space) || {}).role === 'owner'; };
 
 /* رمزنگاری: base64url(iv ۱۲ بایتی + متن رمز + برچسب) */
 function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -136,7 +138,7 @@ function syncSpace(s) {
 }
 function change(id, edit, deleted) {
   var i = item(id);
-  if (!i || !canChange(i)) return false;
+  if (!i || !(deleted ? canDelete(i) : canChange(i))) return false;
   edit(i.r); i.at = Math.max(Date.now(), i.at + 1); i.deleted = !!deleted; i.dirty = true; keep();
   return true;
 }
@@ -295,7 +297,7 @@ function draw() {
       return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b>' + (r.to ? '<small>برای ' + esc(r.to) + '</small>' : '') +
         (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
         (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
-        (can ? '<div class="sh-actions">' + btn('edit', '✎ ویرایش', id, 'sh-link') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط سازنده یا مالک گروه می‌تواند تغییر دهد</small>') + '</div></div>';
+        (canDelete(i) ? '<div class="sh-actions">' + (can ? btn('edit', '✎ ویرایش', id, 'sh-link') : '') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط نویسنده می‌تواند ویرایش کند</small>') + '</div></div>';
     };
     mine.sort(function (a, b) { return (b.r.high ? 1 : 0) - (a.r.high ? 1 : 0); });
     var active = mine.filter(function (i) { return !i.r.done; }), finished = mine.filter(function (i) { return i.r.done; });

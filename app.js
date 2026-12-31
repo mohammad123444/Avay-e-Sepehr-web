@@ -690,7 +690,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۲۳.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۲۴.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +

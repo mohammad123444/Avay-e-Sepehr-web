@@ -93,6 +93,12 @@ function unseal(key, text) {
     return JSON.parse(decodeURIComponent(escape(String.fromCharCode.apply(null, plain))));
   } catch (e) { return null; }
 }
+/* شناسهٔ پنهان این مرورگر؛ سرور از روی آن نویسندهٔ پیام و مدیر گروه را تشخیص می‌دهد */
+var secret = get('avaye-lan-secret');
+if (!secret) { secret = hex(random()); put('avaye-lan-secret', secret); }
+var me = hex(sha256(bytes(secret)));
+var own = function (i) { return i.owner ? i.owner === me : i.by === get('avaye-lan-name'); };
+var boss = function (i) { return (groupOf(i.group) || {}).owner === me; };
 var keys = {};
 try { keys = JSON.parse(get('avaye-lan-keys')) || {}; } catch (e) { /* کلیدی ذخیره نشده */ }
 var keep = function () { put('avaye-lan-keys', JSON.stringify(keys)); };
@@ -104,7 +110,7 @@ function view(j) {
   j.items.forEach(function (i) {
     if (!i.enc) return items.push(i);
     var v = keys[i.group] && unseal(keys[i.group], i.enc);
-    if (v) { v.id = i.id; v.group = i.group; items.push(v); }
+    if (v) { v.id = i.id; v.group = i.group; v.owner = i.owner; items.push(v); }
   });
   var out = {}; Object.keys(j).forEach(function (k) { out[k] = j[k]; }); out.items = items;
   return out;
@@ -175,9 +181,9 @@ function sameAddress(pc) {
   test.src = 'http://' + pc + ':8080/icons/sepehr-180.png';
 }
 function api(path, body) {
-  return fetch('/lan/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'X-Lan': '1', 'X-Name': encodeURIComponent(get('avaye-lan-name')), 'X-Key': encodeURIComponent(get('avaye-lan-key')) }, body: body ? JSON.stringify(body) : undefined })
-    .then(function (r) { if (r.status === 401) throw new Error('key'); if (!r.ok) throw new Error('net'); return r.json(); })
-    .then(function (j) { sameAddress(j.pc); raw = j; db = view(j); online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(db); due(); refresh(); })
+  return fetch('/lan/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { 'X-Lan': '1', 'X-Uid': secret, 'X-Name': encodeURIComponent(get('avaye-lan-name')), 'X-Key': encodeURIComponent(get('avaye-lan-key')) }, body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { if (r.status === 401) throw new Error('key'); if (r.status === 403) { alert('اجازهٔ این کار را ندارید.'); return api('data'); } if (!r.ok) throw new Error('net'); return r.json(); })
+    .then(function (j) { if (!j) return; sameAddress(j.pc); raw = j; db = view(j); online = true; put('avaye-lan-cache', JSON.stringify(j)); notify(db); due(); refresh(); })
     .catch(function (e) { online = e.message === 'key' ? 'key' : false; refresh(); });
 }
 var send = function (op) {
@@ -228,8 +234,8 @@ function draw() {
     var day = num(t), list = db.items.filter(function (i) { return i.group === group; }).sort(function (x, y) { return (y.high ? 1 : 0) - (x.high ? 1 : 0) || num(x) - num(y) || String(x.time).localeCompare(String(y.time)); });
     var row = function (i) {
       var late = !i.done && !repeatOf(i) && num(i) < day;
-      return '<div class="sh-item' + (i.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small>' +
-        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · از ' + i.by + ' · برای ' + (i.to || 'همه')) + '</small><div class="sh-actions">' + btn('edit', '✎ ویرایش', i.id) + btn('del', '🗑 حذف', i.id) + '</div></div></div>';
+      return '<div class="sh-item' + (i.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + (own(i) ? '' : ' disabled') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small>' +
+        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · از ' + i.by + ' · برای ' + (i.to || 'همه')) + '</small><div class="sh-actions">' + (own(i) ? btn('edit', '✎ ویرایش', i.id) : '') + (own(i) || boss(i) ? btn('del', '🗑 حذف', i.id) : '') + '</div></div></div>';
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
