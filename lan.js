@@ -135,7 +135,7 @@ function connectCard() {
   if (SERVER) return '<div class="card"><p>به رایانهٔ اصلی وصل نشد. روشن بودن آن و وصل بودن کابل شبکه را بررسی کنید.</p>' + btn('retry', 'تلاش دوباره', '', 'main') + '</div>';
   var guide = '<div class="card"><p><b>سه قدم ساده</b></p>' +
     '<p>۱. در پیام دعوت روی پیوند کلیک کنید.<br>۲. اسم خود را بنویسید.<br>۳. تمام!</p>' +
-    '<p>دعوت تلفنی است؟ عدد را پایین بنویسید و «اتصال» را بزنید.</p></div>';
+    '<p>می‌خواهید گروه بسازید؟ اول به رایانهٔ اصلی وصل شوید (عدد آن را پایین بنویسید).</p></div>';
   return guide + (ip ? '<div class="card"><p dir="ltr">' + esc(ip) + '</p>' + btn('go', '🔗 اتصال با یک کلیک', '', 'main') + '</div>' : '') +
     '<div class="card"><form data-f="ip">' + field(ip ? 'اگر وصل نشد، کد دعوت تازه را بنویسید' : 'کد دعوت', '<input name="v" dir="ltr" required>') + '<button class="main">اتصال</button></form></div>' +
     '<div class="card"><p>وصل نشد؟ رایانهٔ اصلی روشن باشد و کابل فیبر وصل باشد.</p></div>';
@@ -146,12 +146,15 @@ function code() {
   return /^(\d{1,3}\.){3}\d{1,3}$/.test(h) && h.indexOf('127.') !== 0 ? h : [].concat(db.ips || [])[0] || db.pc || h;
 }
 function inviteText() {
-  return 'دعوت به «آوای سپهر»\n۱) روی این پیوند کلیک کنید:\nhttp://' + code() + ':8080\n۲) اسم خود را بنویسید. تمام!';
+  var g = group && groupOf(group), link = 'http://' + code() + ':8080';
+  if (g && !locked(g)) link += '/#lanjoin=' + g.id + (g.salt ? '.' + keys[g.id] : '');
+  return 'دعوت به ' + (g ? 'گروه «' + g.name + '» در ' : '') + '«آوای سپهر»\n۱) روی این پیوند کلیک کنید:\n' + link + '\n۲) اسم خود را بنویسید. تمام!';
 }
 function inviteCard() {
-  return '<div class="card"><p><b>دعوت همکاران</b></p>' + btn('copy', '📋 کپی دعوت (در پیام‌رسان بچسبانید)', '', 'main') +
-    '<p>📞 تلفنی بگویید: «در Chrome یا Edge، بالای صفحه بنویس و Enter بزن»</p><p style="font-size:1.6em;text-align:center"><b dir="ltr">' + esc(code()) + ':8080</b></p>' +
-    '<p>اگر گروه رمز دارد، رمز را جداگانه بگویید.</p></div>';
+  var g = group && groupOf(group);
+  if (!g || locked(g)) return '';
+  return '<div class="card"><p><b>دعوت همکاران به گروه «' + esc(g.name) + '»</b></p>' + btn('copy', '📋 کپی دعوت‌نامه', '', 'main') +
+    '<p>آن را در پیام‌رسان داخلی بچسبانید. هر کس این پیوند را داشته باشد عضو می‌شود.</p></div>';
 }
 var today = function () { var n = new Date(); return C.d2j(C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate())); };
 
@@ -214,8 +217,9 @@ function draw() {
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
   else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما (همکاران شما را با این اسم می‌بینند)', '<input name="v" maxlength="60" required autofocus placeholder="مثلاً: رضایی - حسابداری">') + '<button class="main">شروع</button></form><p>💡 برای دفعهٔ بعد: کلیدهای <b dir="ltr">Ctrl + D</b> را بزنید تا این صفحه در مرورگر نشان شود.</p></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
-    body = db.groups.map(function (g) { return btn('open', (g.salt ? (locked(g) ? '🔒 ' : '🔓 ') : '👥 ') + esc(g.name), g.id, 'sh-tile'); }).join('') +
-      '<div class="card"><form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required>') + field('رمز گروه (دست‌کم ۸ حرف)', '<input name="p" type="password" minlength="8" required autocomplete="new-password">') + '<button class="main">ساخت گروه</button></form></div>';
+    body = '<div class="ln-empty"><i>🗂</i><h3>' + (db.groups.length ? 'یک گروه را انتخاب کنید' : 'اولین گروه را بسازید') + '</h3><p>نام گروه را در ستون کناری بنویسید، سپس دعوت‌نامه را برای همکاران بفرستید.</p></div>';
+  } else if (locked(groupOf(group)) && groupOf(group).auto) {
+    body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><p>برای ورود به این گروه، روی پیوند دعوت‌نامه کلیک کنید.</p></div>';
   } else if (locked(groupOf(group))) {
     body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><form data-f="unlock">' + field('رمز گروه «' + esc(groupOf(group).name) + '»', '<input name="v" type="password" required>') + '<button class="main">باز کردن</button></form></div>';
   } else {
@@ -229,7 +233,7 @@ function draw() {
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
-    body = btn('back', '‹ همهٔ گروه‌ها', '') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
+    body = '<h3 class="ln-title">' + esc(groupOf(group).name) + '</h3>' + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
       list.filter(function (i) { return !i.done; }).map(row).join('') +
       (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
@@ -238,8 +242,16 @@ function draw() {
       '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + people.map(function (n) { return '<option' + (n === e.to ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
-  page.innerHTML = '<div class="sh-in"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی · ' + (online === true ? '🟢 متصل · حاضر: ' + esc((db.users || []).join('، ')) : '🔴 قطع') + '</small></div></header>' +
-    (window.LAN_MODE ? '' : '<div class="sh-row">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>') + (SERVER && online === true && get('avaye-lan-name') ? inviteCard() : '') + (SERVER && get('avaye-lan-name') ? btn('rename', '👤 ' + esc(get('avaye-lan-name')) + ' · تغییر اسم', '') : '') + body + '</div>';
+  var name = get('avaye-lan-name'), ready = name && (SERVER ? online === true || db.groups.length > 0 : online === true);
+  if (ready) {
+    var side = db.groups.map(function (g) { return btn('open', '<i>' + (locked(g) ? '🔒' : '👥') + '</i><span>' + esc(g.name) + '</span><em>' + db.items.filter(function (i) { return i.group === g.id && !i.done; }).length + '</em>', g.id, 'ln-group' + (g.id === group ? ' on' : '')); }).join('');
+    body = '<div class="ln-app"><aside><h4>گروه‌ها</h4>' + side +
+      '<form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required placeholder="مثلاً: واحد مالی">') + '<button class="main">＋ ساخت گروه</button></form>' +
+      '<h4>حاضر در شبکه</h4><p class="ln-users">' + esc((db.users || []).join('، ') || '—') + '</p>' + (SERVER ? btn('rename', '👤 ' + esc(name) + ' · تغییر اسم', '', 'ln-me') : '') + '</aside><main>' + inviteCard() + body + '</main></div>';
+  }
+  page.className = 'lan';
+  page.innerHTML = '<div class="sh-in' + (ready ? '' : ' ln-narrow') + '"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی</small></div><b class="ln-state' + (online === true ? ' ok' : '') + '">' + (online === true ? 'متصل' : 'قطع') + '</b></header>' +
+    (window.LAN_MODE ? '' : '<div class="sh-row ln-tabs">' + btn('net', '🌐 اینترنت', '', 'pill') + btn('', '🖧 شبکهٔ داخلی', '', 'main') + '</div>') + body + '</div>';
 }
 function open() {
   if (!page) {
@@ -292,9 +304,10 @@ function open() {
       else if (kind === 'key') { put('avaye-lan-key', v); api('data'); }
       else if (kind === 'name') { put('avaye-lan-name', v); draw(); }
       else if (kind === 'group') {
-        var g = { id: uid(), name: v }, pass = f.elements.p.value;
-        if (pass.length < 8) return alert('رمز باید دست‌کم ۸ حرف باشد.');
-        g.salt = hex(random()); keys[g.id] = derive(pass, g.salt); g.check = seal(keys[g.id], 'ok'); keep();
+        /* کلید تصادفی: رمزی لازم نیست؛ کلید فقط در دعوت‌نامه و مرورگر اعضا است */
+        var g = { id: uid(), name: v, auto: true, salt: hex(random()) };
+        keys[g.id] = hex(random().concat(random(), random(), random())); g.check = seal(keys[g.id], 'ok'); keep();
+        group = g.id;
         send({ type: 'group', value: g });
       }
       else if (kind === 'unlock') {
@@ -338,6 +351,17 @@ function due() {
     setTimeout(function () { alert('⏰ یادآوری: ' + i.title); }, 0);
   });
 }
+/* پیوند دعوت: #lanjoin=شناسه.کلید (بخش بعد از # به سرور فرستاده نمی‌شود) */
+function join() {
+  var m = location.hash.match(/^#lanjoin=([a-z0-9]+)(?:\.([0-9a-f]{128}))?$/);
+  if (!m) return false;
+  if (m[2]) { keys[m[1]] = m[2]; keep(); db = view(raw); }
+  group = m[1]; editing = null; tried = true;
+  history.replaceState(null, '', location.pathname + '#lan');
+  return true;
+}
+window.addEventListener('hashchange', function () { if (SERVER && join()) open(); });
+if (SERVER) join();
 window.Lan = { open: open };
 ['online', 'offline'].forEach(function (n) { window.addEventListener(n, function () { if (page) draw(); }); });
 if (SERVER && !off()) {

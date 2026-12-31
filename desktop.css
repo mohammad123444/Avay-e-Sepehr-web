@@ -265,3 +265,32 @@ body.lan #gps,body.lan #online,body.lan [data-gcal],body.lan [data-outlook]{disp
 
 /* دکمه‌های آلارم و راهنما از «بیشتر» باز می‌شوند */
 nav#tabs #al-open,nav#tabs #guide-open{display:none}
+
+/* شبکهٔ داخلی: ظاهر دسکتاپ */
+#sh-page.lan{padding:24px}
+#sh-page.lan .sh-in{max-width:1100px;gap:16px}
+#sh-page.lan .sh-in.ln-narrow{max-width:520px}
+#sh-page.lan .sh-head{padding-bottom:14px;border-bottom:1px solid var(--line)}
+#sh-page.lan .sh-head>div{flex:1}
+#sh-page.lan .ln-state{padding:6px 14px;border-radius:99px;font-size:13px;color:var(--red);border:1px solid currentColor}
+#sh-page.lan .ln-state.ok{color:#168a4a}
+#sh-page.lan .card{padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 2px 12px #0000000d}
+#sh-page.lan .main{min-height:44px;border-radius:10px}
+#sh-page.lan input:not([type=checkbox]):not([type=search]),#sh-page.lan select{min-height:42px;border-radius:10px}
+#sh-page.lan .ln-app{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+#sh-page.lan aside{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+#sh-page.lan aside h4{margin:6px 0 0;font-size:12px;color:var(--soft)}
+#sh-page.lan main{display:flex;flex-direction:column;gap:12px;min-width:0}
+#sh-page.lan .ln-group{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid transparent;border-radius:10px;background:none;color:var(--text);font:inherit;text-align:start;cursor:pointer}
+#sh-page.lan .ln-group:hover{background:var(--card2)}
+#sh-page.lan .ln-group.on{background:var(--card2);border-color:var(--a);font-weight:700}
+#sh-page.lan .ln-group i,#sh-page.lan .ln-group em{font-style:normal}
+#sh-page.lan .ln-group span{flex:1;overflow-wrap:anywhere}
+#sh-page.lan .ln-group em{font-size:12px;color:var(--soft)}
+#sh-page.lan .ln-users{margin:0;font-size:13px}
+#sh-page.lan .ln-me{font:inherit;font-size:13px;background:none;border:0;border-top:1px solid var(--line);color:var(--soft);padding:12px 0 0;cursor:pointer}
+#sh-page.lan .ln-title{margin:0;font-size:22px}
+#sh-page.lan .ln-empty{text-align:center;padding:80px 20px;border:2px dashed var(--line);border-radius:14px;color:var(--soft)}
+#sh-page.lan .ln-empty i{font-style:normal;font-size:44px}
+@media (min-width:700px){#sh-page.lan{padding-inline:128px 24px}}
+#sh-page.lan .ln-app>main{width:auto;max-width:none;margin:0;padding:0}
