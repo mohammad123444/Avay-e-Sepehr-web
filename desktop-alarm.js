@@ -136,7 +136,7 @@
       fillTones();
     } else if (b.dataset.alOff) {
       var p = b.dataset.alOff.split(':'), note = notesOf(+p[0])[+p[1]];
-      if (note) { delete note.at; delete note.on; save(); render(); fillList(); }
+      if (note) { delete note.at; delete note.on; delete note.rk; delete note.anc; save(); render(); fillList(); }
     }
   });
   document.addEventListener('change', function (e) {

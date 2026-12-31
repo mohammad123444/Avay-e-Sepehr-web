@@ -189,9 +189,9 @@ function draw() {
     var num = function (name, label, v, min, max) { return field(label, '<input type="number" name="' + name + '" min="' + min + '" max="' + max + '" value="' + v + '" required>'); };
     var day = num(t), list = db.items.filter(function (i) { return i.group === group; }).sort(function (x, y) { return (y.high ? 1 : 0) - (x.high ? 1 : 0) || num(x) - num(y) || String(x.time).localeCompare(String(y.time)); });
     var row = function (i) {
-      var late = !i.done && !i.daily && num(i) < day;
+      var late = !i.done && !repeatOf(i) && num(i) < day;
       return '<div class="sh-item' + (i.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small>' +
-        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (i.daily ? ' · هر روز' : '') + ' · از ' + i.by + ' · برای ' + (i.to || 'همه')) + '</small><div class="sh-actions">' + btn('edit', '✎ ویرایش', i.id) + btn('del', '🗑 حذف', i.id) + '</div></div></div>';
+        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · از ' + i.by + ' · برای ' + (i.to || 'همه')) + '</small><div class="sh-actions">' + btn('edit', '✎ ویرایش', i.id) + btn('del', '🗑 حذف', i.id) + '</div></div></div>';
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
@@ -200,7 +200,7 @@ function draw() {
       (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
       '<div class="sh-row">' + num('jd', 'روز', e.jd, 1, 31) + num('jm', 'ماه', e.jm, 1, 12) + num('jy', 'سال', e.jy, 1400, 1500) + field('ساعت زنگ', '<input type="time" name="time" value="' + esc(e.time) + '">') + '</div>' +
-      field('تکرار', '<select name="daily"><option value="">بدون تکرار</option><option value="1"' + (e.daily ? ' selected' : '') + '>هر روز</option></select>') +
+      field('تکرار', '<select name="rep"><option value="">یک بار</option>' + Object.keys(EVERY).map(function (k) { return '<option value="' + k + '"' + (repeatOf(e) === k ? ' selected' : '') + '>' + EVERY[k] + '</option>'; }).join('') + '</select>') +
       '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + people.map(function (n) { return '<option' + (n === e.to ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (e.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' + '<button class="main">ذخیره</button></form></div>';
   }
@@ -269,7 +269,7 @@ function open() {
         keys[group] = key; keep(); db = view(raw); draw();
       }
       else {
-        var q = f.elements, item = { id: editing || uid(), group: group, title: q.title.value.trim(), jy: +q.jy.value, jm: +q.jm.value, jd: +q.jd.value, time: q.time.value, daily: !!q.daily.value, to: q.to.value, high: !!q.high.value, done: false, by: get('avaye-lan-name') };
+        var q = f.elements, item = { id: editing || uid(), group: group, title: q.title.value.trim(), jy: +q.jy.value, jm: +q.jm.value, jd: +q.jd.value, time: q.time.value, daily: q.rep.value === 'daily', rep: q.rep.value, to: q.to.value, high: !!q.high.value, done: false, by: get('avaye-lan-name') };
         editing = null; send({ type: 'item', value: item });
       }
     });
@@ -282,13 +282,24 @@ function mark(on) {
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', on ? !!b.dataset.shared : b.dataset.tab === document.body.dataset.page); });
 }
 document.addEventListener('click', function (e) { if (page && e.target.closest('nav button[data-tab]')) { page.remove(); page = null; mark(false); } });
+var EVERY = { daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه', yearly: 'هر سال' };
+function repeatOf(i) { return i.rep || (i.daily ? 'daily' : ''); }
+/* آیا امروز نوبت این یادآوری است؟ ۳۱ یا ۳۰ اسفند در ماه کوتاه‌تر، آخرین روز ماه حساب می‌شود */
+function fallsOn(i, t) {
+  var rep = repeatOf(i), from = C.j2d(i.jy, i.jm, i.jd), now = C.j2d(t.jy, t.jm, t.jd), last = Math.min(i.jd, C.monthLength(t.jy, t.jm));
+  if (!rep) return from === now;
+  if (now < from) return false;
+  if (rep === 'daily') return true;
+  if (rep === 'weekly') return (now - from) % 7 === 0;
+  return t.jd === last && (rep === 'monthly' || t.jm === i.jm);
+}
 /* زنگ: فقط وقتی برنامه باز است */
 function due() {
   if (off()) return;
   var n = new Date(), t = today(), hm = two(n.getHours()) + ':' + two(n.getMinutes()), day = t.jy + '/' + t.jm + '/' + t.jd;
   db.items.forEach(function (i) {
     var key = i.id + '@' + day + ' ' + hm, fired = get('avaye-lan-fired');
-    if (i.done || !mine(i) || i.time !== hm || (!i.daily && i.jy + '/' + i.jm + '/' + i.jd !== day) || fired.indexOf(key) >= 0) return;
+    if (i.done || !mine(i) || i.time !== hm || !fallsOn(i, t) || fired.indexOf(key) >= 0) return;
     put('avaye-lan-fired', (key + '|' + fired).slice(0, 3000));
     setTimeout(function () { alert('⏰ یادآوری: ' + i.title); }, 0);
   });

@@ -1,11 +1,11 @@
 /* برنامه بدون اینترنت هم باز می‌شود. با هر تغییر فایل‌ها شمارهٔ زیر را بالا ببرید. */
-const CACHE = 'avaye-5.19.3';
+const CACHE = 'avaye-5.19.7';
 /* فایل‌های سنگین و ثابت فقط یک بار دانلود می‌شوند؛ اگر یکی‌شان عوض شد این شماره را بالا ببرید */
 const LIB = 'avaye-lib-1';
 const HEAVY = ['vazirmatn.woff2', 'hafez.webp', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'jbig2.wasm', 'openjpeg.wasm'];
 /* موتور خواندن برگه (Tesseract) پس از اولین دانلود می‌ماند، حتی با به‌روزرسانی */
 const OCR = 'avaye-ocr-5';
-const FILES = ['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'shared.js', 'shared-config.js', 'shared.css', 'style.css', 'data.js', 'fal.js', 'core.js', 'app.js', 'weather.js', 'photo.js', 'moon.webp', 'sky.js', 'wheel.js', 'lan.js', 'apple-touch-icon.png', 'manifest.webmanifest', 'lab.css', 'lab-catalog.js', 'lab-core.js', 'lab-reader.js', 'lab-ui.js', 'icons/sepehr-180.png', 'icons/sepehr-512.png'];
+const FILES = ['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'shared.js', 'shared-config.js', 'shared.css', 'style.css', 'data.js', 'fal.js', 'core.js', 'app.js', 'weather.js', 'photo.js', 'moon.webp', 'sky.js', 'wheel.js', 'install.js', 'lan.js', 'apple-touch-icon.png', 'manifest.webmanifest', 'lab.css', 'lab-catalog.js', 'lab-core.js', 'lab-reader.js', 'lab-ui.js', 'icons/sepehr-180.png', 'icons/sepehr-512.png'];
 const fresh = f => new Request(f, { cache: 'reload' });
 self.addEventListener('install', e => e.waitUntil(Promise.all([
   caches.open(CACHE).then(c => c.addAll(FILES.map(fresh))),

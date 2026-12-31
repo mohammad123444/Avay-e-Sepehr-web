@@ -266,8 +266,16 @@ function monthCard() {
 }
 /* کارهای تیک‌خورده در بخش «انجام شده»؛ شمارهٔ هر کار همان جایش در فهرست اصلی است */
 var doneShut = false;
+var REPEAT_NAMES = { DAILY: 'هر روز', WEEKLY: 'هر هفته', MONTHLY: 'هر ماه', YEARLY: 'هر سال' };
+/* نوبت بعدیِ زنگ تکراری؛ ماه و سال شمسی‌اند. anc روزِ اولیهٔ ماه است تا ۳۱ بعد از ماه ۳۰روزه برگردد */
+function nextRepeat(jdn, rk, anc) {
+  if (rk === 'DAILY') return jdn + 1;
+  if (rk === 'WEEKLY') return jdn + 7;
+  var j = C.d2j(jdn), total = j.jy * 12 + j.jm - 1 + (rk === 'YEARLY' ? 12 : 1), y = Math.floor(total / 12), m = total % 12 + 1;
+  return C.j2d(y, m, Math.min(anc || j.jd, C.monthLength(y, m)));
+}
 function noteRow(n, i) {
-  return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + (n.on ? dayName(n.on) + ' · ' : '') + fa(n.at) + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
+  return '<div class="note' + (n.done ? ' done' : '') + '"><input type="checkbox" data-done="' + i + '"' + (n.done ? ' checked' : '') + ' aria-label="انجام شد"><span>' + esc(n.t) + (n.at ? ' <small>⏰ ' + (n.on ? dayName(n.on) + ' · ' : '') + fa(n.at) + (REPEAT_NAMES[n.rk] ? ' · ' + REPEAT_NAMES[n.rk] : '') + '</small>' : '') + '</span><button type="button" data-ics="' + i + '" aria-label="افزودن به تقویم گوشی">🔔</button><button data-del="' + i + '" aria-label="پاک کردن">✕</button></div>';
 }
 function doneBox(notes) {
   var rows = notes.map(function (n, i) { return n.done ? noteRow(n, i) : ''; }).join(''), count = notes.filter(function (n) { return n.done; }).length;
@@ -682,8 +690,11 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۹.۳</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۱۹.۷</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
+    /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
+    (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
+      row('button', 'type="button" data-tool="guide-open"', '📘', window.LAN_MODE ? 'راهنما' : 'راهنمای نصب', window.LAN_MODE ? 'اتصال در شبکهٔ داخلی' : 'نصب و اجرای همیشگی')) : '') +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
     folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.</p><div class="set-group">' + menus + '</div>') +
@@ -693,6 +704,11 @@ screens.more = function () {
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
     '<p class="soft center gap">🔒 اطلاعات فقط روی همین ' + (isPC() ? 'سیستم' : 'موبایل') + ' می‌ماند.</p>';
 };
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tool]'), target = b && document.getElementById(b.dataset.tool);
+  if (target) target.click();
+});
 
 document.addEventListener('change', function (e) {
   var id = e.target.dataset && e.target.dataset.menu;
@@ -887,16 +903,25 @@ function askTime(button) {
   var pick = function (name, label, list) { return '<label>' + label + ' <select data-opt="' + name + '">' + list.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label>'; };
   var head = function (t) { return '<h3>' + t + '</h3>'; };
   box.innerHTML = '<div class="ics-fields"><label>ساعت یادآوری <input type="time" value="' + (notesOf(selected)[+i].at || '09:00') + '"></label>' +
-    pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته']]) + '</div>' +
+    pick('repeat', 'تکرار', [['', 'یک بار'], ['DAILY', 'هر روز'], ['WEEKLY', 'هر هفته'], ['MONTHLY', 'هر ماه'], ['YEARLY', 'هر سال']]) + '</div>' +
     /* رایانه: دکمه‌های تقویم گوشی و گوگل نشان داده نمی‌شوند */
     (isPC() ? '' : head('ثبت در تقویم') + '<div class="ics-cals">' + pill('icsgo', '<b>📱</b>تقویم گوشی<small>با فایل</small>') + pill('gcal', '<b>📅</b>تقویم گوگل<small>بدون دانلود</small>') + '</div>') +
     head('زنگ') + (isIOS() ? pill('alclock', '⏰ آلارم ساعت آیفون<small>با برنامهٔ بسته هم زنگ می‌زند · تا ۲۴ ساعت آینده</small>') + clockHelp() + pill('short', '⏰ یادآور آیفون (میان‌بر)') + shortcutHelp() : '') +
     (window.DESKTOP || !/Android|iPhone|iPad/.test(navigator.userAgent) ? '<label>مدت زنگ (ثانیه) <input type="number" data-sec min="1" max="600" value="' + ringSeconds() + '"></label>' : '') +
-    pill('alarm', '⏰ زنگ همین برنامه<small>یک بار، وقتی برنامه باز است</small>') +
+    pill('alarm', '⏰ زنگ همین برنامه<small>وقتی برنامه باز است</small>') +
     '<details><summary>تنظیمات بیشتر</summary>' +
     pick('before', 'زنگ زودتر', [[0, 'سر وقت'], [5, '۵ دقیقه قبل'], [15, '۱۵ دقیقه قبل'], [30, '۳۰ دقیقه قبل'], [60, '۱ ساعت قبل'], ['other', 'زمانی دیگر…']]) +
     '<p class="soft other-note" hidden><span></span> <button type="button" class="link" data-otheredit>تغییر</button></p>' +
     pill('outlook', 'تقویم Outlook') + '</details><span class="soft icsmsg" role="status"></span>';
+  if (isPC()) {
+    /* رایانه: «زنگ زودتر» و Outlook از «تنظیمات بیشتر» بیرون می‌آیند تا کنار بقیه بنشینند */
+    var more = box.querySelector('details'), alarm = box.querySelector('[data-alarm]');
+    box.insertBefore(box.querySelector('[data-opt="before"]').parentNode, alarm);
+    box.insertBefore(box.querySelector('.other-note'), alarm);
+    box.insertBefore(box.querySelector('[data-outlook]'), alarm.nextSibling);
+    more.remove();
+  }
+  box.querySelector('[data-opt="repeat"]').value = notesOf(selected)[+i].rk || '';
   row.after(box);
   if (GOOGLE_CLIENT_ID) loadGoogle();
 }
@@ -1171,9 +1196,13 @@ function setAlarm(button) {
   var sec = button.closest('.icsrow').querySelector('[data-sec]');
   if (sec) { try { localStorage.setItem('avaye-ringsec', Math.min(600, Math.max(1, Math.round(+sec.value) || 60))); } catch (e) { /* ذخیره نشد */ } }
   var p = time.split(':'), g = C.d2g(when.jdn);
-  if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
+  var rk = calendarOpt(button, 'repeat'), jdn = when.jdn, anc = C.d2j(jdn).jd;
+  var past = function (k) { var d = C.d2g(k); return new Date(d.gy, d.gm - 1, d.gd, +p[0], +p[1]) <= new Date(); };
+  if (rk) while (past(jdn)) jdn = nextRepeat(jdn, rk, anc); /* تکراری: از نوبت بعد شروع می‌شود */
+  else if (past(jdn)) return calendarSaid(button, 'این زمان گذشته است؛ ساعت یا روز دیگری انتخاب کنید.');
   if (button.closest('#overlay')) document.getElementById('overlay').hidden = true;
-  note.at = time; delete note.rang; if (when.jdn === selected) delete note.on; else note.on = when.jdn; note.done = false; save(); unlockSound();
+  if (rk) { note.rk = rk; note.anc = anc; } else { delete note.rk; delete note.anc; }
+  note.at = time; delete note.rang; if (jdn === selected) delete note.on; else note.on = jdn; note.done = false; save(); unlockSound();
   floatOpen(time + ' — ' + note.t);
   if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
   render();
@@ -1185,9 +1214,14 @@ function checkAlarms() {
   Object.keys(state.notes).forEach(function (key) {
     notesOf(key).forEach(function (n) {
       var k = n.on || +key; /* روز زنگ می‌تواند با روز یادداشت فرق کند */
-      if (!n.at || n.rang || n.done || (k !== jdn && k !== jdn - 1)) return;
+      if (!n.at || n.rang || n.done) return;
+      /* برنامه چند روز بسته بوده: نوبت‌های قدیمیِ تکراری بی‌صدا رد می‌شوند */
+      var moved = false;
+      while (n.rk && k < jdn - 1) { k = nextRepeat(k, n.rk, n.anc); n.on = k; moved = true; }
+      if (moved) save();
+      if (k !== jdn && k !== jdn - 1) return;
       var p = n.at.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (jdn - k), +p[0], +p[1]);
-      if (at <= now) { n.rang = true; due.push(n); }
+      if (at <= now) { if (n.rk) n.on = nextRepeat(k, n.rk, n.anc); else n.rang = true; due.push(n); }
     });
   });
   if (due.length) { save(); ring(due); }
@@ -1266,7 +1300,7 @@ function cleanNotes(all) {
   Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
     if (!/^\d+$/.test(k) || !Array.isArray(all[k])) return;
     var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { var x = { t: n.t.slice(0, 200), done: n.done === true };
-      if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; if (Number.isInteger(n.on)) x.on = n.on; }
+      if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; if (Number.isInteger(n.on)) x.on = n.on; if (REPEAT_NAMES[n.rk]) { x.rk = n.rk; x.anc = +n.anc || undefined; } }
       return x; });
     if (list.length) out[k] = list;
   });
