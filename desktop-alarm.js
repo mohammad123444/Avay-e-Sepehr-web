@@ -222,32 +222,29 @@
   box.querySelector('#welcome-open').focus();
 })();
 
-/* دکمه‌های کوچک‌کردن و خروج بالای صفحه، در برنامهٔ نصب‌شده یا حالت تمام‌صفحه.
-   مرورگر اجازهٔ بردن پنجره به نوار وظیفه را نمی‌دهد؛ «کوچک‌کردن» از تمام‌صفحه بیرون می‌آید تا دکمه‌های خود ویندوز دیده شوند. */
+/* دکمهٔ بالای صفحه: برنامه را نمی‌بندد؛ فقط از تمام‌صفحه بیرون می‌آورد تا نوار بالای ویندوز و تسک‌بار دیده شوند.
+   در حالت پنجره‌ای همان دکمه دوباره تمام‌صفحه می‌کند. */
 (function () {
-  if (!window.matchMedia || !matchMedia('(pointer:fine)').matches) return;
+  if (!window.matchMedia || !matchMedia('(pointer:fine)').matches || !document.documentElement.requestFullscreen) return;
   var bar = document.createElement('div');
   bar.id = 'winbar';
-  bar.innerHTML = '<button type="button" id="win-close" aria-label="خروج" data-tip="خروج"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
-    '<button type="button" id="win-small" aria-label="کوچک‌کردن" data-tip="کوچک‌کردن"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>';
+  bar.innerHTML = '<button type="button" id="win-full"><svg viewBox="0 0 16 16" aria-hidden="true"><path></path></svg></button>';
   document.body.appendChild(bar);
-  var say = function (text) {
-    var t = document.getElementById('toast');
-    t.textContent = text; t.hidden = false;
-    setTimeout(function () { t.hidden = true; }, 6000);
-  };
+  var button = bar.querySelector('button');
+  var f11 = function () { return !document.fullscreenElement && matchMedia('(display-mode: fullscreen)').matches; };
+  var full = function () { return !!document.fullscreenElement || f11(); };
   var show = function () {
-    var on = !!document.fullscreenElement || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    var on = full() || matchMedia('(display-mode: standalone)').matches, label = full() ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه';
     bar.hidden = !on; document.body.classList.toggle('winbar', on);
+    button.setAttribute('aria-label', label); button.setAttribute('data-tip', label);
+    button.querySelector('path').setAttribute('d', full() ? 'M4 4l8 8M12 4l-8 8' : 'M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3');
   };
-  bar.querySelector('#win-small').onclick = function () {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (matchMedia('(display-mode: fullscreen)').matches) say('برای خروج از تمام‌صفحه کلید F11 را بزنید.');
-    else say('برای بردن برنامه به نوار وظیفه، دکمهٔ ─ بالای پنجره را بزنید.');
-  };
-  bar.querySelector('#win-close').onclick = function () {
-    window.close();
-    setTimeout(function () { say('مرورگر اجازهٔ بستن نداد؛ کلیدهای Alt + F4 را بزنید.'); }, 500);
+  button.onclick = function () {
+    if (document.fullscreenElement) return void document.exitFullscreen();
+    if (!f11()) return void document.documentElement.requestFullscreen().catch(function () { /* اجازه داده نشد */ });
+    var t = document.getElementById('toast');
+    t.textContent = 'برای خروج از تمام‌صفحه کلید F11 را بزنید.'; t.hidden = false;
+    setTimeout(function () { t.hidden = true; }, 6000);
   };
   document.addEventListener('fullscreenchange', show);
   window.addEventListener('resize', show);

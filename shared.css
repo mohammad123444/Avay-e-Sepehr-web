@@ -7,6 +7,7 @@
 .sh-head>div{min-width:0}
 .sh-back{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);display:grid;place-items:center;padding:0}
 .sh-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sh-cols,.sh-groups,.sh-side{display:contents}
 .sh-title{margin:8px 4px 0;font-size:13px;color:var(--soft)}
 .sh-tile{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);text-align:start;font:inherit}
 .sh-tile i{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:22px;background:var(--card2)}
