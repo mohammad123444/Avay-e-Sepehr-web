@@ -73,6 +73,17 @@ function Serve($c) {
       # who is asking: hash of the browser secret
       $me = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes("$($h['X-Uid'])"))).Replace('-', '').ToLower()
       if (-not $h['X-Uid']) { Send $s '403 Forbidden' 'text/plain' @(); return }
+      # "done" needs the group manager; members can only ask for approval
+      if ($op.type -eq 'status') {
+        $it = $db.items | Where-Object { $_.id -eq $op.id }
+        $boss = ($db.groups | Where-Object { $_.id -eq $it.group }).owner
+        $lead = -not $boss -or $boss -eq $me
+        $new = "$($op.status)"
+        if (-not $it -or @('', 'pending', 'done') -cnotcontains $new -or (-not $lead -and ($new -eq 'done' -or $it.status -eq 'done'))) { Send $s '403 Forbidden' 'text/plain' @(); return }
+        $it | Add-Member -NotePropertyName status -NotePropertyValue $new -Force
+        Save
+        Send $s '200 OK' 'application/json; charset=utf-8' $utf8.GetBytes((ConvertTo-Json -InputObject (State) -Depth 5 -Compress)); return
+      }
       $old = $null
       if ($op.type -eq 'group') { $old = $db.groups | Where-Object { $_.id -eq $op.value.id } }
       if ($op.type -eq 'item') { $old = $db.items | Where-Object { $_.id -eq $op.value.id } }
@@ -87,6 +98,7 @@ function Serve($c) {
         $owner = if ($old) { $old.owner } else { $me }
         $op.value | Add-Member -NotePropertyName owner -NotePropertyValue $owner -Force
       }
+      if ($op.type -eq 'item') { $op.value | Add-Member -NotePropertyName status -NotePropertyValue "$($old.status)" -Force }
       if ($op.type -eq 'group') { $db.groups = @($db.groups | Where-Object { $_.id -ne $op.value.id }) + $op.value }
       if ($op.type -eq 'item') { $db.items = @($db.items | Where-Object { $_.id -ne $op.value.id }) + $op.value }
       if ($op.type -eq 'del') { $db.items = @($db.items | Where-Object { $_.id -ne $op.id }) }

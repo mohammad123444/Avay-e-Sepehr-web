@@ -64,3 +64,14 @@ body.sh-on #sh-page{z-index:5;overscroll-behavior:contain;padding-bottom:calc(90
 body.sh-on .sh-back[data-sh=close]{display:none}
 body.sh-on .sh-foot{background:var(--bg);padding-bottom:10px}
 body.sh-on #toast{z-index:11}
+
+/* سه حالت نمایش و رنگ تاریخ */
+.sh-tabs{display:flex;gap:6px;margin:4px 0}
+.sh-tabs button{flex:1;font:inherit;font-size:13px;padding:10px 4px;border:1px solid var(--line,#ccc);border-radius:10px;background:var(--card,#fff);color:inherit;cursor:pointer}
+.sh-tabs button.on{background:#4a3f8f;border-color:#4a3f8f;color:#fff;font-weight:700}
+.sh-by{display:block;font-weight:700}
+.ln-none{text-align:center;opacity:.7}
+#sh-page .sh-item.due-late{background:#ffd9d9;border:2px solid #c62828;color:#3d0b0b}
+#sh-page .sh-item.due-today{background:#d6f5de;border:2px solid #1b7f46;color:#08311a}
+#sh-page .sh-item.due-next{background:#fff;border:1px solid #ccc;color:#222}
+#sh-page .sh-item[class*="due-"] :is(b,small,span,.sh-link){color:inherit}

@@ -95,6 +95,8 @@ function sync() {
 data.alias = {};
 got[2].forEach(function (m) { (m.old_names || []).forEach(function (o) { if (o !== m.display_name) data.alias[o] = m.display_name; }); });
 got[2].forEach(function (m) { delete data.alias[m.display_name]; });
+data.who = {};
+got[2].forEach(function (m) { data.who[m.user_id] = m.display_name; });
 data.spaces.forEach(function (s) { var p = got[2].filter(function (m) { return m.space_id === s.id; }).map(function (m) { return m.display_name; }); if (p.length) s.people = p; });
     keep();
     return data.spaces.filter(function (s) { return !s.gone; }).reduce(function (chain, s) { return chain.then(function () { return syncSpace(s); }); }, Promise.resolve());
@@ -139,7 +141,34 @@ function syncSpace(s) {
         });
       }, Promise.resolve()).then(function () { s.rev = rev; keep(); return batch.length < 500 ? null : pull(rev); });
     });
+  }).then(function () {
+    /* وضعیت تأیید؛ اگر ستون هنوز روی سرور نباشد همگام‌سازی ادامه می‌یابد */
+    return authed('GET', '/rest/v1/shared_items?space_id=eq.' + s.id + '&select=id,status').then(function (rows) {
+      rows.forEach(function (row) { var i = item(row.id); if (i) i.st = row.status; });
+      keep();
+    }, function () {});
   });
+}
+window.AlarmDone = window.AlarmDone || {};
+window.AlarmDone.shared = function (id) {
+  var i = item(id);
+  if (!i) return;
+  if (i.r.rk && i.r.rk !== 'none') { if (change(id, complete)) later(); return; }
+  setStatus(id, isLead(i) ? 'done' : 'pending');
+};
+var tab = 'open';
+var byName = function (i) { return !i.by || i.by === data.uid ? data.name : (data.who || {})[i.by] || 'عضو سابق'; };
+/* رنگ تاریخ: گذشته قرمز، امروز سبز، آینده سفید */
+var dueClass = function (i) {
+  if (isDone(i) || i.r.jy == null) return '';
+  var n = new Date(), d = C.j2d(i.r.jy, i.r.jm, i.r.jd), t = C.g2d(n.getFullYear(), n.getMonth() + 1, n.getDate());
+  return d < t ? ' due-late' : d === t ? ' due-today' : ' due-next';
+};
+var isDone = function (i) { return i.r.done || i.st === 'done'; };
+var isLead = function (i) { return (space(i.space) || {}).role === 'owner'; };
+function setStatus(id, value) {
+  var i = item(id);
+  rpc('set_item_status', { p_item: id, p_status: value }).then(function () { i.st = value; keep(); draw(); }, function (e) { draw(); fail(e); });
 }
 function change(id, edit, deleted) {
   var i = item(id);
@@ -181,14 +210,14 @@ function complete(r) {
 }
 
 /* زنگ */
-function armed() { return !off() && data.ring && data.items.some(function (i) { return !i.deleted && !i.r.done && epoch(i.r) !== null; }); }
+function armed() { return !off() && data.ring && data.items.some(function (i) { return !i.deleted && !isDone(i) && !i.st && epoch(i.r) !== null; }); }
 function due() {
   if (off() || !data.ring || !window.AppRing) return;
   var now = Date.now(), list = [];
   data.items.forEach(function (i) {
-    var s = space(i.space), at = i.deleted || i.r.done || (i.r.to && nm(i.r.to) !== data.name) || !s || s.gone ? null : epoch(i.r);
+    var s = space(i.space), at = i.deleted || isDone(i) || i.st || (i.r.to && nm(i.r.to) !== data.name) || !s || s.gone ? null : epoch(i.r);
     if (at === null || now < at || now - at > WINDOW || data.fired[i.id] === at) return;
-    data.fired[i.id] = at; list.push({ at: two(i.r.h) + ':' + two(i.r.mi || 0), t: i.r.title + ' · ' + s.name });
+    data.fired[i.id] = at; list.push({ at: two(i.r.h) + ':' + two(i.r.mi || 0), t: i.r.title + ' · ' + s.name, kind: 'shared', ref: i.id });
   });
   if (list.length) { keep(); window.AppRing(list); }
 }
@@ -298,25 +327,27 @@ function draw() {
     title = s.name;
     var mine = itemsOf(s.id);
     var row = function (i) {
-      var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"', at = epoch(r), late = !r.done && at !== null && at < Date.now();
-      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b>' + (r.to ? '<small>برای ' + esc(nm(r.to)) + '</small>' : '') +
+      var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"', at = epoch(r), late = !isDone(i) && at !== null && at < Date.now();
+      return '<div class="sh-item' + (isDone(i) || (i.st === 'pending' && window.AlarmMine && window.AlarmMine('shared', i.id) === 'done') ? ' done' : '') + (late ? ' late' : '') + dueClass(i) + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (isDone(i) || i.st === 'pending' ? ' checked' : '') + (isDone(i) && !isLead(i) ? ' disabled' : '') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b><small class="sh-by">👤 ثبت‌کننده: ' + esc(byName(i)) + '</small>' + (r.to ? '<small>برای ' + esc(nm(r.to)) + '</small>' : '') +
         (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
         (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
+        (i.st === 'pending' && !r.done ? '<small>⏳ انجام شد؛ در انتظار تأیید مدیر</small>' + (isLead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', id, 'sh-link') + btn('reject', '✗ عدم تأیید', id, 'sh-link') + '</div>' : '') : '') +
         (canDelete(i) ? '<div class="sh-actions">' + (can ? btn('edit', '✎ ویرایش', id, 'sh-link') : '') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط نویسنده می‌تواند ویرایش کند</small>') + '</div></div>';
     };
     mine.sort(function (a, b) { return (b.r.high ? 1 : 0) - (a.r.high ? 1 : 0); });
-    var active = mine.filter(function (i) { return !i.r.done; }), finished = mine.filter(function (i) { return i.r.done; });
+    var active = mine.filter(function (i) { return !isDone(i); });
+    var groups = [active.filter(function (i) { return i.st !== 'pending'; }), active.filter(function (i) { return i.st === 'pending'; }), mine.filter(isDone)];
+    var shown = groups[tab === 'wait' ? 1 : tab === 'done' ? 2 : 0];
+    var list = '<div class="sh-tabs">' + [['open', 'یادآوری‌ها', groups[0]], ['wait', 'در انتظار تأیید', groups[1]], ['done', 'تأیید شده', groups[2]]].map(function (x) { return btn('tab', x[1] + ' (' + x[2].length + ')', x[0], tab === x[0] ? 'on' : ''); }).join('') + '</div>' + (shown.map(row).join('') || empty('📝', 'موردی در این بخش نیست', ''));
     sub = active.length ? fa(active.length) + ' یادآوری فعال' : '';
     body = tile('members', '👥', s.role === 'owner' ? 'دعوت دیگران' : 'اعضای گروه', s.role === 'owner' ? 'خانواده یا همکاران را اضافه کنید' : 'ببینید چه کسانی هستند', '') +
       (mine.length ? '<input type="search" data-find placeholder="🔎 جست‌وجو" aria-label="جست‌وجو">' : '') +
-      (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ پایین اولین یادآوری را بسازید.')) +
-      (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '');
+      list;
     foot = '<div class="sh-foot">' + btn('new', '＋ یادآوری تازه', '', 'main') + '</div>';
     if (window.DESKTOP) {
       /* رایانه: فهرست در ستون اصلی، دکمه‌ها کنار آن */
       body = '<div class="sh-cols"><section class="sh-main">' + (mine.length ? '<input type="search" data-find placeholder="🔎 جست‌وجو" aria-label="جست‌وجو">' : '') +
-        (active.map(row).join('') || empty('📝', 'هنوز یادآوری ندارید', 'با دکمهٔ «یادآوری تازه» اولین مورد را بسازید.')) +
-        (finished.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + fa(finished.length) + ')</summary>' + finished.map(row).join('') + '</details>' : '') +
+        list +
         '</section><aside class="sh-side">' + btn('new', '＋ یادآوری تازه', '', 'main') +
         tile('members', '👥', s.role === 'owner' ? 'دعوت دیگران' : 'اعضای گروه', s.role === 'owner' ? 'خانواده یا همکاران را اضافه کنید' : 'ببینید چه کسانی هستند', '') + '</aside></div>';
       foot = '';
@@ -325,7 +356,7 @@ function draw() {
     var groups = data.spaces.filter(function (g) { return !g.gone; });
     sub = 'سلام ' + data.name;
     body = '<div class="sh-cols"><section class="sh-groups">' + (groups.length ? '<h3 class="sh-title">گروه‌های من</h3>' + groups.map(function (g) {
-        var n = itemsOf(g.id).filter(function (i) { return !i.r.done; }).length;
+        var n = itemsOf(g.id).filter(function (i) { return !isDone(i); }).length;
         /* دسکتاپ: حرف اول نام گروه به‌جای شکلک */
         return tile('space', window.DESKTOP ? esc(Array.from(g.name.trim())[0] || '؟') : '👥', esc(g.name), (n ? fa(n) + ' یادآوری فعال' : 'بدون یادآوری فعال') + (g.role === 'owner' ? ' · مالک' : ''), ' data-id="' + g.id + '"');
       }).join('') : empty('👥', 'هنوز گروهی ندارید', 'یک گروه بسازید، یا اگر دعوت‌نامه دارید به گروه بپیوندید.')) +
@@ -380,6 +411,8 @@ function clicked(e) {
   else if (act === 'remove') { if (!confirm('این یادآوری برای همهٔ اعضا حذف شود؟')) return; change(id, function () {}, true); return later(); }
   else if (act === 'copy' || act === 'link') return void navigator.clipboard.writeText(act === 'link' ? b.dataset.link : page.querySelector('#sh-invite textarea').value).then(function () { b.textContent = '✓ کپی شد'; say('کپی شد.'); }, function () { var d = page.querySelector('#sh-invite details'); d.open = true; d.querySelector('textarea').select(); say('متن را دستی کپی کنید.'); });
   else if (act === 'send') return void navigator.share({ text: page.querySelector('#sh-invite textarea').value }).catch(function () {});
+  else if (act === 'tab') tab = id;
+  else if (act === 'approve' || act === 'reject') return void setStatus(id, act === 'approve' ? 'done' : '');
   else if (act === 'leave' || act === 'drop' || act === 'kick') {
     if (!confirm(act === 'leave' ? 'از گروه خارج می‌شوید؟' : act === 'drop' ? 'گروه برای همه حذف شود؟' : 'این عضو حذف شود؟')) return;
     var job = act === 'kick' ? rpc('remove_member', { p_space: s.id, p_user: id }) : rpc(act === 'leave' ? 'leave_space' : 'delete_space', { p_space: s.id });
@@ -394,6 +427,12 @@ function changed(e) {
   var t = e.target;
   if (t.hasAttribute('data-ring')) { data.ring = t.checked; keep(); return; }
   if (!t.dataset.check) return;
+  var it = item(t.dataset.check);
+  /* یادآوری تکراری مثل قبل به نوبت بعد می‌رود؛ بقیه با تأیید مدیر تمام می‌شوند */
+  if (!t.dataset.part && !(it.r.rk && it.r.rk !== 'none' && canChange(it))) {
+    if (it.r.done) { if (canChange(it)) change(it.id, function (r) { r.done = false; delete r.doneAt; }); return later(); }
+    return setStatus(it.id, t.checked ? (isLead(it) ? 'done' : 'pending') : '');
+  }
   change(t.dataset.check, function (r) {
     if (t.dataset.part) (r.items || []).forEach(function (c) { if (c.id === t.dataset.part) c.d = t.checked; });
     else if (t.checked) complete(r);
@@ -485,7 +524,11 @@ function fromLink() {
 }
 window.addEventListener('hashchange', fromLink);
 fromLink();
-window.Shared = { armed: armed, open: function () { open(); } };
+window.Shared = { armed: armed, open: function () { open(); }, list: function () {
+  return data.items.filter(function (i) { var g = space(i.space); return !i.deleted && g && !g.gone; }).map(function (i) {
+    return { t: i.r.title, jdn: i.r.jy == null ? null : C.j2d(i.r.jy, i.r.jm, i.r.jd), at: i.r.h == null ? '' : two(i.r.h) + ':' + two(i.r.mi || 0), done: isDone(i), from: space(i.space).name + ' · ' + byName(i) };
+  });
+} };
 setInterval(due, 5000);
 setInterval(function () { if (!off() && data.spaces.length && (!document.hidden || data.ring)) sync(); }, 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden && data.spaces.length) sync(); });

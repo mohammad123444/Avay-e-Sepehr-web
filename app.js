@@ -690,7 +690,7 @@ screens.more = function () {
   var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); }).map(function (m) {
     return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۲۷.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۰</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
@@ -1180,7 +1180,7 @@ function floatShow(title, text, ringingNow) {
   [['h3', title], ['p', text]].forEach(function (x) { var el = doc.createElement(x[0]); el.textContent = x[1]; body.appendChild(el); });
   if (ringingNow) {
     var stop = doc.createElement('button'); stop.textContent = 'خاموش'; stop.style.cssText = 'font:inherit;padding:8px 32px';
-    stop.onclick = stopAlarm; body.appendChild(stop);
+    stop.onclick = silence; /* فقط صدا؛ انتخاب وضعیت در خود برنامه */ body.appendChild(stop);
   }
 }
 function floatOpen(text) {
@@ -1221,20 +1221,80 @@ function checkAlarms() {
       if (moved) save();
       if (k !== jdn && k !== jdn - 1) return;
       var p = n.at.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (jdn - k), +p[0], +p[1]);
-      if (at <= now) { if (n.rk) n.on = nextRepeat(k, n.rk, n.anc); else n.rang = true; due.push(n); }
+      if (at <= now) { if (n.rk) n.on = nextRepeat(k, n.rk, n.anc); else n.rang = true; due.push({ at: n.at, t: n.t, kind: 'note', ref: [key, n.t, n.at] }); }
     });
   });
   if (due.length) { save(); ring(due); }
 }
+/* وضعیت زنگ برای همین کاربر و همین دستگاه: انجام شد / تعویق / انتظار */
+window.AlarmDone = window.AlarmDone || {};
+window.AlarmDone.note = function (ref) {
+  notesOf(ref[0]).forEach(function (n) { if (n.t === ref[1] && n.at === ref[2] && !n.rk) n.done = true; });
+  save(); render();
+};
+var mineStore = {};
+try { mineStore = JSON.parse(localStorage.getItem('avaye-mine')) || {}; } catch (e) { /* ذخیره در دسترس نیست */ }
+function mineKeep() { try { localStorage.setItem('avaye-mine', JSON.stringify(mineStore)); } catch (e) { /* ذخیره نشد */ } }
+window.AlarmMine = function (kind, ref) { var m = mineStore[kind + ':' + JSON.stringify(ref)]; return m ? m.s : ''; };
+function clock(ts) { return new Date(ts).toLocaleString('fa-IR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }); }
+function choose(n, state, minutes) {
+  var key = n.kind + ':' + JSON.stringify(n.ref), at = minutes ? Date.now() + minutes * 60000 : 0;
+  mineStore[key] = { s: state, at: at, n: n }; mineKeep();
+  if (state === 'done' && window.AlarmDone[n.kind]) window.AlarmDone[n.kind](n.ref);
+  if (state === 'snooze') toast('یادآوری بعدی: ' + clock(at));
+  waitingBox();
+}
+function choices(n, after) {
+  var row = document.createElement('div'); row.className = 'al-row';
+  [['✓ انجام شد', 'done'], ['۱۰ دقیقه بعد', 'snooze', 10], ['۱ ساعت بعد', 'snooze', 60], ['فردا', 'snooze', 1440], ['⏸ انتظار', 'wait']].forEach(function (x) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.className = 'al-' + x[1];
+    b.onclick = function () { choose(n, x[1], x[2]); if (after) after(); };
+    row.appendChild(b);
+  });
+  return row;
+}
+/* کادر همیشگی: «انتظار» قرمز و بی‌صدا؛ «تعویق» با زمان تازه */
+function waitingBox() {
+  var keys = Object.keys(mineStore).filter(function (k) { return mineStore[k].s !== 'done'; });
+  var box = document.getElementById('al-wait');
+  if (box) box.remove();
+  if (!keys.length) return;
+  box = document.createElement('details'); box.id = 'al-wait'; box.dir = 'rtl'; box.open = true;
+  var head = document.createElement('summary'); head.textContent = '🔴 یادآوری‌های در انتظار و تعویق (' + keys.length + ')'; box.appendChild(head);
+  keys.forEach(function (k) {
+    var m = mineStore[k], item = document.createElement('div'), title = document.createElement('b');
+    item.className = m.s === 'wait' ? 'al-item al-red' : 'al-item';
+    title.textContent = m.n.t + (m.s === 'wait' ? ' — در انتظار' : ' — یادآوری بعدی: ' + clock(m.at));
+    item.appendChild(title); item.appendChild(choices(m.n)); box.appendChild(item);
+  });
+  document.body.appendChild(box);
+}
+function snoozed() {
+  var list = [];
+  Object.keys(mineStore).forEach(function (k) {
+    var m = mineStore[k];
+    if (m.s === 'snooze' && m.at <= Date.now()) { list.push(m.n); delete mineStore[k]; }
+  });
+  if (list.length) { mineKeep(); waitingBox(); ring(list); }
+}
+setInterval(snoozed, 5000);
+var alStyle = document.createElement('style');
+alStyle.textContent = '.al-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}.al-row button{font:inherit;font-size:13px;padding:7px 12px;border:0;border-radius:8px;background:#e9e7f5;color:#222;cursor:pointer}.al-row .al-done{background:#1b7f46;color:#fff}.al-row .al-wait{background:#c62828;color:#fff}#al-wait{position:fixed;left:10px;bottom:90px;z-index:900;width:min(360px,calc(100vw - 20px));max-height:45vh;overflow:auto;background:#fff;color:#222;border:2px solid #c62828;border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px #0004}#al-wait summary{cursor:pointer;font-weight:700;color:#c62828}.al-item{padding:8px;margin-top:6px;border-radius:8px;background:#f3f2f8}.al-red{background:#c62828;color:#fff}';
+document.head.appendChild(alStyle);
+setTimeout(waitingBox, 0);
 function ring(list) {
   var box = document.getElementById('alarmbox');
   if (!box) {
     box = document.createElement('div'); box.id = 'alarmbox'; box.setAttribute('role', 'alertdialog');
-    box.innerHTML = '<div><h2>⏰ یادآوری</h2><div class="list"></div><button type="button" class="main" data-alarmstop="1">خاموش</button></div>';
+    box.innerHTML = '<div><h2>⏰ یادآوری</h2><div class="list"></div></div>';
     document.body.appendChild(box);
   }
   list.forEach(function (n) {
-    var line = document.createElement('p'); line.textContent = n.at + ' — ' + n.t; box.querySelector('.list').appendChild(line);
+    var line = document.createElement('div'), title = document.createElement('p');
+    n.kind = n.kind || 'other'; n.ref = n.ref || n.t;
+    title.textContent = n.at + ' — ' + n.t; line.appendChild(title);
+    line.appendChild(choices(n, function () { line.remove(); if (!box.querySelector('.list').children.length) stopAlarm(); }));
+    box.querySelector('.list').appendChild(line);
     try {
       if (window.Notification && Notification.permission === 'granted') {
         var options = { body: n.t, icon: 'icons/sepehr-180.png' };
@@ -1256,7 +1316,97 @@ function stopAlarm() {
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)']))).onmessage = checkAlarms; }
 catch (e) { setInterval(checkAlarms, 10000); }
 setTimeout(checkAlarms, 1000);
-window.AppRing = ring; /* زنگ یادآورهای اشتراکی (shared.js) */
+window.AppRing = ring;
+/* منوی «یادآوری‌ها»: همه / شخصی / اشتراکی */
+var remTab = 'all';
+function personalList() {
+  var out = [];
+  Object.keys(state.notes).forEach(function (key) {
+    notesOf(key).forEach(function (n) { out.push({ t: n.t, jdn: +(n.on || key), at: n.at || '', done: !!n.done, from: 'شخصی' }); });
+  });
+  return out;
+}
+var remWhen = '', remQ = '', remLast = '', remDoneOpen = false;
+var REM_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+function remFilter(page) {
+  var q = remQ.trim();
+  page.querySelectorAll('.rem-item').forEach(function (r) { r.hidden = r.textContent.indexOf(q) < 0; });
+  page.querySelectorAll('.rem-group').forEach(function (g) { g.hidden = !g.querySelector('.rem-item:not([hidden])'); });
+}
+function remDraw() {
+  var page = document.getElementById('rem-page');
+  if (!page) return;
+  var d = new Date(), now = C.g2d(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  var mine = personalList(), shared = [];
+  [window.Shared, window.Lan].forEach(function (x) { if (x && x.list) shared = shared.concat(x.list()); });
+  mine.forEach(function (i) { i.mine = true; });
+  var sets = { all: mine.concat(shared), mine: mine, shared: shared };
+  var list = sets[remTab].slice().sort(function (a, b) { return (a.jdn || 9e9) - (b.jdn || 9e9) || a.at.localeCompare(b.at); });
+  var kind = function (i) { return i.done ? 'done' : i.jdn === null ? 'none' : i.jdn < now ? 'late' : i.jdn === now ? 'today' : 'next'; };
+  var of = function (k) { return list.filter(function (i) { return kind(i) === k; }); };
+  var card = function (i) {
+    var j = i.jdn === null ? null : C.d2j(i.jdn), gap = j ? i.jdn - now : 0;
+    var rel = !j ? 'بدون تاریخ' : gap === 0 ? 'امروز' : gap === 1 ? 'فردا' : gap === -1 ? 'دیروز' : fa(Math.abs(gap)) + (gap < 0 ? ' روز پیش' : ' روز دیگر');
+    return '<article class="rem-item rem-' + (!j || i.jdn > now ? 'next' : i.jdn === now ? 'today' : 'late') + (i.done ? ' rem-done' : '') + '">' +
+      '<div class="rem-day">' + (j ? '<strong>' + fa(j.jd) + '</strong><span>' + REM_MONTHS[j.jm - 1] + '</span>' : '<strong>–</strong>') + '</div>' +
+      '<div class="rem-body"><b>' + esc(i.t) + '</b><small>' + rel + (i.at ? ' ساعت ' + fa(i.at) : '') + '</small><small class="rem-from">' + (i.mine ? '👤 شخصی' : '👥 ' + esc(i.from)) + '</small></div></article>';
+  };
+  var groups = [['today', 'امروز'], ['late', 'عقب‌افتاده'], ['next', 'پیش رو'], ['none', 'بدون تاریخ']]
+    .filter(function (g) { return !remWhen || remWhen === g[0]; })
+    .map(function (g) { var x = of(g[0]); return x.length ? '<section class="rem-group"><h3>' + g[1] + '</h3><div class="rem-grid">' + x.map(card).join('') + '</div></section>' : ''; }).join('');
+  var done = remWhen ? [] : of('done');
+  var html = '<div class="rem-in"><header class="rem-head"><div><h2>یادآوری‌ها</h2><p>' + esc(fa(C.d2j(now).jd) + ' ' + REM_MONTHS[C.d2j(now).jm - 1] + ' ' + fa(C.d2j(now).jy)) + '</p></div><button type="button" data-rem="close" aria-label="بستن">✕</button></header>' +
+    '<div class="rem-tabs">' + [['all', 'همه'], ['mine', 'شخصی'], ['shared', 'اشتراکی']].map(function (x) { return '<button type="button" data-rem="' + x[0] + '"' + (remTab === x[0] ? ' class="on"' : '') + '>' + x[1] + ' <em>' + fa(sets[x[0]].filter(function (i) { return !i.done; }).length) + '</em></button>'; }).join('') + '</div>' +
+    '<div class="rem-stats">' + [['late', 'عقب‌افتاده'], ['today', 'امروز'], ['next', 'پیش رو']].map(function (x) { return '<button type="button" data-when="' + x[0] + '" aria-pressed="' + (remWhen === x[0]) + '" class="rem-' + x[0] + '"><strong>' + fa(of(x[0]).length) + '</strong><span>' + x[1] + '</span></button>'; }).join('') + '</div>' +
+    '<input type="search" class="rem-search" placeholder="جست‌وجو در یادآوری‌ها" aria-label="جست‌وجو">' +
+    (groups || (done.length ? '' : '<p class="rem-empty">' + (remWhen ? 'در این بخش موردی نیست. دوباره روی همان عدد بزنید تا همه را ببینید.' : 'هنوز یادآوری ندارید. از «تقویم» یا «اشتراکی» یکی ثبت کنید.') + '</p>')) +
+    (done.length ? '<details class="rem-group"' + (remDoneOpen ? ' open' : '') + '><summary>انجام‌شده‌ها (' + fa(done.length) + ')</summary><div class="rem-grid">' + done.map(card).join('') + '</div></details>' : '') + '</div>';
+  if (html === remLast && page.firstChild) return;
+  var typing = document.activeElement && document.activeElement.className === 'rem-search';
+  page.innerHTML = remLast = html;
+  var input = page.querySelector('.rem-search');
+  input.value = remQ;
+  if (typing) input.focus();
+  var details = page.querySelector('details');
+  if (details) details.addEventListener('toggle', function () { remDoneOpen = details.open; });
+  remFilter(page);
+}
+(function () {
+  var nav = document.getElementById('tabs');
+  if (!nav) return;
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg><span>یادآوری‌ها</span>';
+  nav.insertBefore(button, nav.querySelector('[data-tab="prayer"]')); /* کنار تقویم تا در موبایل دیده شود */
+  button.addEventListener('click', function () {
+    var page = document.getElementById('rem-page');
+    if (!page) {
+      page = document.createElement('div'); page.id = 'rem-page'; page.dir = 'rtl';
+      page.addEventListener('click', function (e) {
+        var w = e.target.closest('[data-when]');
+        if (w) { remWhen = remWhen === w.dataset.when ? '' : w.dataset.when; return remDraw(); }
+        var b = e.target.closest('[data-rem]');
+        if (!b) return;
+        if (b.dataset.rem === 'close') return page.remove();
+        remTab = b.dataset.rem; remDraw();
+      });
+      page.addEventListener('input', function (e) { remQ = e.target.value; remFilter(page); });
+      document.body.appendChild(page);
+    }
+    remDraw();
+  });
+  setInterval(remDraw, 15000);
+  var css = document.createElement('style');
+  css.textContent = '#rem-page{position:fixed;inset:0;z-index:800;overflow:auto;background:#14162b;color:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 48px}#rem-page [hidden]{display:none!important}.rem-in{max-width:940px;margin:auto}' +
+    '.rem-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}#rem-page h2{margin:0;font-size:26px;color:#fff}.rem-head p{margin:2px 0 0;color:#a9adcf}#rem-page button{font:inherit;color:#fff;border:0;cursor:pointer;background:#232645}#rem-page :focus-visible{outline:2px solid #9f8cff;outline-offset:2px}.rem-head button{width:44px;height:44px;border-radius:50%}' +
+    '.rem-tabs{display:flex;background:#232645;border-radius:14px;padding:4px}#rem-page .rem-tabs button{flex:1;padding:10px;border-radius:11px;background:none}#rem-page .rem-tabs button.on{background:#6c5ce7;font-weight:700}.rem-tabs em{font-style:normal;font-size:12px;opacity:.75;margin-inline-start:4px}' +
+    '.rem-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}#rem-page .rem-stats button{border-radius:14px;padding:12px 4px;border:2px solid transparent}#rem-page .rem-stats button[aria-pressed=true]{border-color:currentColor}.rem-stats strong{display:block;font-size:28px;line-height:1.2}.rem-stats span{font-size:13px}' +
+    '#rem-page .rem-search{width:100%;box-sizing:border-box;font:inherit;color:#fff;background:#1d2039;border:1px solid #353960;border-radius:12px;padding:12px 14px}#rem-page h3,#rem-page summary{font-size:15px;color:#a9adcf;margin:22px 0 8px}#rem-page summary{cursor:pointer}' +
+    '.rem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px}.rem-item{display:flex;gap:14px;align-items:center;background:#1d2039;border-radius:14px;padding:12px;border-inline-start:4px solid currentColor}.rem-day{min-width:56px;text-align:center;border-inline-end:1px solid #353960;padding-inline-end:12px}.rem-day strong{display:block;font-size:24px;line-height:1.2}.rem-day span{font-size:12px}.rem-body{min-width:0;overflow-wrap:anywhere}.rem-body b{display:block;font-size:16px}.rem-body small{display:block}.rem-body .rem-from{color:#a9adcf}' +
+    '#rem-page .rem-late{color:#ff7b7b}#rem-page .rem-today{color:#52e08a}#rem-page .rem-next{color:#fff}.rem-done{opacity:.6}.rem-done b{text-decoration:line-through}.rem-empty{text-align:center;color:#a9adcf;padding:48px 12px}';
+  document.addEventListener('keydown', function (e) { var p = document.getElementById('rem-page'); if (e.key === 'Escape' && p) p.remove(); });
+  document.head.appendChild(css);
+})(); /* زنگ یادآورهای اشتراکی (shared.js) */
 /* پل برای desktop-alarm.js */
 if (window.DESKTOP) window.AlarmApp = {
   C: C, fa: fa, esc: esc, dates: dates, today: today, notesOf: notesOf, save: save, render: render, sheet: sheet,

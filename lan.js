@@ -98,6 +98,12 @@ var secret = get('avaye-lan-secret');
 if (!secret) { secret = hex(random()); put('avaye-lan-secret', secret); }
 var me = hex(sha256(bytes(secret)));
 var own = function (i) { return i.owner ? i.owner === me : i.by === get('avaye-lan-name'); };
+var tab = 'open';
+var isDone = function (i) { return i.done || i.status === 'done'; };
+var lead = function (i) { var o = (groupOf(i.group) || {}).owner; return !o || o === me; };
+function setStatus(id, value) { api('op', { type: 'status', id: id, status: value }).then(draw); }
+window.AlarmDone = window.AlarmDone || {};
+window.AlarmDone.lan = function (id) { var i = db.items.filter(function (x) { return x.id === id; })[0]; if (i) setStatus(id, lead(i) ? 'done' : 'pending'); };
 var boss = function (i) { return (groupOf(i.group) || {}).owner === me; };
 var keys = {};
 try { keys = JSON.parse(get('avaye-lan-keys')) || {}; } catch (e) { /* کلیدی ذخیره نشده */ }
@@ -110,7 +116,7 @@ function decoded(j) {
   j.items.forEach(function (i) {
     if (!i.enc) return items.push(i);
     var v = keys[i.group] && unseal(keys[i.group], i.enc);
-    if (v) { v.id = i.id; v.group = i.group; v.owner = i.owner; items.push(v); }
+    if (v) { v.id = i.id; v.group = i.group; v.owner = i.owner; v.status = i.status; items.push(v); }
   });
   var out = {}; Object.keys(j).forEach(function (k) { out[k] = j[k]; }); out.items = items;
   return out;
@@ -246,15 +252,15 @@ function draw() {
     var num = function (name, label, v, min, max) { return field(label, '<input type="number" name="' + name + '" min="' + min + '" max="' + max + '" value="' + v + '" required>'); };
     var day = num(t), list = db.items.filter(function (i) { return i.group === group; }).sort(function (x, y) { return (y.high ? 1 : 0) - (x.high ? 1 : 0) || num(x) - num(y) || String(x.time).localeCompare(String(y.time)); });
     var row = function (i) {
-      var late = !i.done && !repeatOf(i) && num(i) < day;
-      return '<div class="sh-item' + (i.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + (own(i) ? '' : ' disabled') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small>' +
-        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · از ' + i.by + ' · برای ' + (i.to || 'همه')) + '</small><div class="sh-actions">' + (own(i) ? btn('edit', '✎ ویرایش', i.id) : '') + (own(i) || boss(i) ? btn('del', '🗑 حذف', i.id) : '') + '</div></div></div>';
+      var late = !isDone(i) && !repeatOf(i) && num(i) < day;
+      return '<div class="sh-item' + (isDone(i) || (i.status === 'pending' && window.AlarmMine && window.AlarmMine('lan', i.id) === 'done') ? ' done' : '') + (late ? ' late' : '') + (isDone(i) ? '' : (repeatOf(i) ? fallsOn(i, t) : num(i) === day) ? ' due-today' : late ? ' due-late' : ' due-next') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (isDone(i) || i.status === 'pending' ? ' checked' : '') + (isDone(i) && !lead(i) ? ' disabled' : '') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small class="sh-by">👤 ثبت‌کننده: ' + esc(i.by) + '</small><small>' +
+        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · برای ' + (i.to || 'همه')) + '</small>' + (i.status === 'pending' && !i.done ? '<small>⏳ انجام شد؛ در انتظار تأیید مدیر</small>' + (lead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', i.id) + btn('reject', '✗ عدم تأیید', i.id) + '</div>' : '') : '') + '<div class="sh-actions">' + (own(i) ? btn('edit', '✎ ویرایش', i.id) : '') + (own(i) || boss(i) ? btn('del', '🗑 حذف', i.id) : '') + '</div></div></div>';
     };
-    var done = list.filter(function (i) { return i.done; });
+    var groups = [list.filter(function (i) { return !isDone(i) && i.status !== 'pending'; }), list.filter(function (i) { return !isDone(i) && i.status === 'pending'; }), list.filter(isDone)];
+    var shown = groups[tab === 'wait' ? 1 : tab === 'done' ? 2 : 0];
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
     body = '<h3 class="ln-title">' + esc(groupOf(group).name) + '</h3>' + btn('copy', '📋 کپی دعوت‌نامه برای اعضا', '', 'sh-link') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
-      list.filter(function (i) { return !i.done; }).map(row).join('') +
-      (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
+      '<div class="sh-tabs">' + [['open', 'یادآوری‌ها', groups[0]], ['wait', 'در انتظار تأیید', groups[1]], ['done', 'تأیید شده', groups[2]]].map(function (x) { return btn('tab', x[1] + ' (' + x[2].length + ')', x[0], tab === x[0] ? 'on' : ''); }).join('') + '</div>' + (shown.map(row).join('') || '<p class="ln-none">موردی در این بخش نیست.</p>') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
       '<div class="sh-row">' + num('jd', 'روز', e.jd, 1, 31) + num('jm', 'ماه', e.jm, 1, 12) + num('jy', 'سال', e.jy, 1400, 1500) + field('ساعت زنگ', '<input type="time" name="time" value="' + esc(e.time) + '">') + '</div>' +
       field('تکرار', '<select name="rep"><option value="">یک بار</option>' + Object.keys(EVERY).map(function (k) { return '<option value="' + k + '"' + (repeatOf(e) === k ? ' selected' : '') + '>' + EVERY[k] + '</option>'; }).join('') + '</select>') +
@@ -263,7 +269,7 @@ function draw() {
   }
   var name = get('avaye-lan-name'), ready = name && (SERVER ? online === true || db.groups.length > 0 : online === true);
   if (ready) {
-    var side = db.groups.map(function (g) { return btn('open', '<i>' + (locked(g) ? '🔒' : '👥') + '</i><span>' + esc(g.name) + '</span><em>' + db.items.filter(function (i) { return i.group === g.id && !i.done; }).length + '</em>', g.id, 'ln-group' + (g.id === group ? ' on' : '')); }).join('');
+    var side = db.groups.map(function (g) { return btn('open', '<i>' + (locked(g) ? '🔒' : '👥') + '</i><span>' + esc(g.name) + '</span><em>' + db.items.filter(function (i) { return i.group === g.id && !isDone(i); }).length + '</em>', g.id, 'ln-group' + (g.id === group ? ' on' : '')); }).join('');
     body = '<div class="ln-app"><aside><h4>گروه‌ها</h4>' + side +
       btn('back', '＋ گروه تازه / پیوستن', '', 'main') +
       '<h4>حاضر در شبکه</h4><p class="ln-users">' + esc((db.users || []).join('، ') || '—') + '</p>' + (SERVER ? btn('rename', '👤 ' + esc(name) + ' · تغییر اسم', '', 'ln-me') : '') + '</aside><main>' + body + '</main></div>';
@@ -298,14 +304,18 @@ function open() {
       if (act === 'retry') return api('data');
       if (act === 'open') group = id;
       if (act === 'back') { group = null; editing = null; }
-      if (act === 'edit') editing = id;
+      if (act === 'approve' || act === 'reject') return setStatus(id, act === 'approve' ? 'done' : '');
+      if (act === 'tab') tab = id;
+      if (act === 'edit') { editing = id; }
       if (act === 'del') { if (confirm('برای همه حذف شود؟')) send({ type: 'del', id: id }); return; }
       draw();
     });
     page.addEventListener('change', function (e) {
       var id = e.target.dataset.done; if (!id) return;
       var i = db.items.filter(function (x) { return x.id === id; })[0];
-      if (i) { i.done = e.target.checked; send({ type: 'item', value: i }); }
+      if (!i) return;
+      if (i.done) { if (own(i)) { i.done = false; send({ type: 'item', value: i }); } else draw(); return; }
+      setStatus(id, e.target.checked ? (lead(i) ? 'done' : 'pending') : '');
     });
     page.addEventListener('input', function (e) {
       if (!e.target.hasAttribute('data-find')) return;
@@ -373,9 +383,9 @@ function due() {
   var n = new Date(), t = today(), hm = two(n.getHours()) + ':' + two(n.getMinutes()), day = t.jy + '/' + t.jm + '/' + t.jd;
   db.items.forEach(function (i) {
     var key = i.id + '@' + day + ' ' + hm, fired = get('avaye-lan-fired');
-    if (i.done || !mine(i) || i.time !== hm || !fallsOn(i, t) || fired.indexOf(key) >= 0) return;
+    if (isDone(i) || i.status === 'pending' || !mine(i) || i.time !== hm || !fallsOn(i, t) || fired.indexOf(key) >= 0) return;
     put('avaye-lan-fired', (key + '|' + fired).slice(0, 3000));
-    setTimeout(function () { alert('⏰ یادآوری: ' + i.title); }, 0);
+    if (window.AppRing) window.AppRing([{ at: i.time, t: i.title, kind: 'lan', ref: i.id }]);
   });
 }
 /* پیوند دعوت: #lanjoin=شناسه.کلید (بخش بعد از # به سرور فرستاده نمی‌شود) */
@@ -389,7 +399,12 @@ function join() {
 }
 window.addEventListener('hashchange', function () { if (SERVER && join()) open(); });
 if (SERVER) join();
-window.Lan = { open: open };
+window.Lan = { open: open, list: function () {
+  var t = today(), now = C.j2d(t.jy, t.jm, t.jd);
+  return db.items.map(function (i) {
+    return { t: i.title, jdn: repeatOf(i) && fallsOn(i, t) ? now : C.j2d(+i.jy, +i.jm, +i.jd), at: i.time || '', done: isDone(i), from: (groupOf(i.group) || {}).name + ' · ' + i.by };
+  });
+} };
 ['online', 'offline'].forEach(function (n) { window.addEventListener(n, function () { if (page) draw(); }); });
 if (SERVER && !off()) {
   open();
