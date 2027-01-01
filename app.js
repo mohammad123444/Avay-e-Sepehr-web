@@ -702,7 +702,7 @@ screens.more = function () {
     if (m[0] === 'rem') return row('div', attrs, m[1], m[2], 'همیشه در منو', move);
     return row('label', attrs, m[1], m[2], 'نمایش در منو', move + '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۱۷</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۳.۱</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
