@@ -299,3 +299,8 @@ nav#tabs #al-open,nav#tabs #guide-open{display:none}
 #sh-page.lan .ln-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 #sh-page.lan .ln-two h3{font-size:18px}
 #sh-page.lan .ln-note{font-size:12px;color:var(--soft)}
+
+/* جابه‌جایی منوها در «بیشتر» */
+[data-order]{cursor:grab}
+.menu-move{display:flex;gap:4px;margin-inline-start:auto}
+.menu-move button{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--card2);color:var(--text);font:11px/1 system-ui;cursor:pointer}

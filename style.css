@@ -490,3 +490,6 @@ nav.spin.auto button{transition:transform .9s ease-in-out,opacity .9s ease-in-ou
 #ins svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #ins .main{width:100%;margin:8px 0}
 #ins #ins-later{display:block;width:100%;min-height:44px;margin:8px 0 0}
+
+/* یک رنگ پس‌زمینه برای همهٔ منوها */
+body,body[data-page],body.sh-on{--a:#8b7cff!important;--b:#d16bc4!important}

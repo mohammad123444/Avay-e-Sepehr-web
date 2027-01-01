@@ -687,23 +687,74 @@ screens.more = function () {
     var html = '<h3 class="set-title">' + name + '</h3><div class="set-group">' + body + '</div>';
     return WIDE.matches ? '<section class="set-box' + (name === 'اطلاعات من' ? ' wide' : name === 'منوها' ? ' menus' : '') + '">' + html + '</section>' : html;
   };
-  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); }).map(function (m) {
-    return row('label', '', m[1], m[2], 'نمایش در منو', '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
+  var menus = [['calendar', '📅', 'تقویم'], ['prayer', '🕌', 'اوقات'], ['qibla', '🧭', 'قبله'], ['weather', '⛅', 'هوا'], ['shared', '🔔', 'اشتراکی'], ['work', '💼', 'کار'], ['lab', '🧪', 'آزمایش']].filter(function (m) { return !(window.LAN_MODE && m[0] === 'weather'); });
+  if (window.DESKTOP) {
+    menus.push(['rem', '📋', 'یادآوری‌ها']);
+    var order = menuOrder();
+    menus.sort(function (a, b) { return order.indexOf(a[0]) - order.indexOf(b[0]); });
+  }
+  menus = menus.map(function (m) {
+    var move = window.DESKTOP ? '<span class="menu-move"><button type="button" data-move="-1" aria-label="بالا بردن ' + m[2] + '">▲</button><button type="button" data-move="1" aria-label="پایین بردن ' + m[2] + '">▼</button></span>' : '';
+    var attrs = window.DESKTOP ? 'draggable="true" data-order="' + m[0] + '"' : '';
+    if (m[0] === 'rem') return row('div', attrs, m[1], m[2], 'همیشه در منو', move);
+    return row('label', attrs, m[1], m[2], 'نمایش در منو', move + '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۰</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۵</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
       row('button', 'type="button" data-tool="guide-open"', '📘', window.LAN_MODE ? 'راهنما' : 'راهنمای نصب', window.LAN_MODE ? 'اتصال در شبکهٔ داخلی' : 'نصب و اجرای همیشگی')) : '') +
     group('سرگرمی', row('button', 'type="button" id="fal"', '📖', 'فال حافظ', 'نیت کنید و یک غزل بگیرید')) +
     group('ظاهر', row('label', '', '🎨', 'پوسته', 'رنگ برنامه', '<select id="theme">' + theme('auto', 'خودکار') + theme('light', 'روشن') + theme('dark', 'تیره') + '</select>')) +
-    folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.</p><div class="set-group">' + menus + '</div>') +
+    folded('menus', 'منوها', '<p class="soft">هر منویی را نمی‌خواهید خاموش کنید.' + (window.DESKTOP ? ' برای جابه‌جایی، بکشید و رها کنید یا از ▲▼ استفاده کنید.' : '') + '</p><div class="set-group">' + menus + '</div>') +
     folded('mydata', 'پشتیبان و بازیابی', '<div class="set-group">' + row('button', 'type="button" id="export"', '💾', 'گرفتن پشتیبان', 'ذخیرهٔ همهٔ اطلاعات در یک فایل') +
       row('label', '', '♻️', 'بازیابی پشتیبان', 'برگرداندن اطلاعات از فایل', '<em>‹</em><input type="file" id="import" accept=".json,application/json" hidden>') + '</div>') +
     (standalone || window.LAN_MODE ? '' : group('نصب', installEvent ? row('button', 'type="button" id="install"', '📲', 'نصب برنامه', 'افزودن به صفحهٔ اصلی') :
       row('div', '', '📲', 'نصب روی صفحهٔ اصلی', ios ? 'در Safari: اشتراک‌گذاری ← Add to Home Screen' : 'منوی ⋮ مرورگر ← «افزودن به صفحهٔ اصلی»', ' '))) +
     '<p class="soft center gap">🔒 اطلاعات فقط روی همین ' + (isPC() ? 'سیستم' : 'موبایل') + ' می‌ماند.</p>';
 };
+
+/* دسکتاپ: ترتیب دلخواه منوها؛ «بیشتر» همیشه آخر می‌ماند و موبایل تغییری نمی‌کند */
+function menuOrder() {
+  var base = ['calendar', 'rem', 'prayer', 'qibla', 'weather', 'shared', 'work', 'lab'], saved = [];
+  try { saved = JSON.parse(localStorage.getItem('avaye-menu-order')) || []; } catch (e) { /* ترتیب پیش‌فرض */ }
+  if (!Array.isArray(saved)) saved = [];
+  saved = saved.filter(function (x, i) { return base.indexOf(x) >= 0 && saved.indexOf(x) === i; });
+  base.forEach(function (x, i) { if (saved.indexOf(x) < 0) saved.splice(i, 0, x); });
+  return saved;
+}
+function applyMenuOrder() {
+  var nav = document.getElementById('tabs');
+  if (!window.DESKTOP || !nav) return;
+  var more = nav.querySelector('[data-tab="more"]');
+  menuOrder().forEach(function (id) {
+    var b = nav.querySelector(id === 'rem' ? '[data-rem-nav]' : '[data-tab="' + id + '"]');
+    if (b) b.parentNode.insertBefore(b, more && more.parentNode === b.parentNode ? more : null);
+  });
+}
+function moveMenu(id, target) {
+  var order = menuOrder(), from = order.indexOf(id), to = order.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return;
+  order.splice(to, 0, order.splice(from, 1)[0]);
+  try { localStorage.setItem('avaye-menu-order', JSON.stringify(order)); } catch (e) { toast('ترتیب ذخیره نشد'); }
+  applyMenuOrder(); render();
+}
+(function () {
+  if (!window.DESKTOP) return;
+  var dragged = '';
+  var row = function (e) { return e.target.closest && e.target.closest('[data-order]'); };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-move]');
+    if (!b) return;
+    e.preventDefault();
+    var item = b.closest('[data-order]'), next = b.dataset.move === '1' ? item.nextElementSibling : item.previousElementSibling;
+    if (next) moveMenu(item.dataset.order, next.dataset.order);
+  });
+  document.addEventListener('dragstart', function (e) { var r = row(e); if (r) { dragged = r.dataset.order; e.dataTransfer.setData('text/plain', dragged); } });
+  document.addEventListener('dragover', function (e) { if (dragged && row(e)) e.preventDefault(); });
+  document.addEventListener('drop', function (e) { var r = row(e); if (dragged && r) { e.preventDefault(); moveMenu(dragged, r.dataset.order); } dragged = ''; });
+  document.addEventListener('dragend', function () { dragged = ''; });
+})();
 
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-tool]'), target = b && document.getElementById(b.dataset.tool);
@@ -1219,6 +1270,10 @@ function checkAlarms() {
       var moved = false;
       while (n.rk && k < jdn - 1) { k = nextRepeat(k, n.rk, n.anc); n.on = k; moved = true; }
       if (moved) save();
+      if (n.pre && n.preOn !== k) {
+        var q = n.at.split(':'), g = C.d2g(k), main = new Date(g.gy, g.gm - 1, g.gd, +q[0], +q[1]);
+        if (now < main && now >= main - n.pre * 60000) { n.preOn = k; save(); due.push({ at: n.at, t: 'پیش‌آگهی: ' + n.t, kind: 'note', ref: [key, n.t, n.at] }); }
+      }
       if (k !== jdn && k !== jdn - 1) return;
       var p = n.at.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (jdn - k), +p[0], +p[1]);
       if (at <= now) { if (n.rk) n.on = nextRepeat(k, n.rk, n.anc); else n.rang = true; due.push({ at: n.at, t: n.t, kind: 'note', ref: [key, n.t, n.at] }); }
@@ -1322,12 +1377,100 @@ var remTab = 'all';
 function personalList() {
   var out = [];
   Object.keys(state.notes).forEach(function (key) {
-    notesOf(key).forEach(function (n) { out.push({ t: n.t, jdn: +(n.on || key), at: n.at || '', done: !!n.done, from: 'شخصی' }); });
+    notesOf(key).forEach(function (n) { out.push({ t: n.t, jdn: +(n.on || key), at: n.at || '', done: !!n.done, from: 'شخصی', note: n, key: key }); });
   });
   return out;
 }
+var remMine = [];
 var remWhen = '', remQ = '', remLast = '', remDoneOpen = false;
 var REM_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+/* فرم ثبت و ویرایش یادآور شخصی */
+function remForm(note, key) {
+  var old = document.getElementById('rem-form');
+  if (old) old.remove();
+  var day = note ? note.on || +key : today(), j = C.d2j(day), n = note || {};
+  var pick = { pre: n.pre || 0, rk: n.rk || '' }, items = (n.items || []).map(function (x) { return { t: x.t, done: x.done }; });
+  var range = function (a, b, sel, text) { var h = ''; for (var v = a; v <= b; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return h; };
+  var chips = function (name, list) { return list.map(function (x) { return '<button type="button" data-' + name + '="' + x[0] + '" aria-pressed="' + (String(pick[name]) === String(x[0])) + '">' + x[1] + '</button>'; }).join(''); };
+  var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var mic = function (id) { return Speech ? '<button type="button" class="rf-mic" data-mic="' + id + '" aria-label="گفتن با صدا">🎤</button>' : ''; };
+  var pres = [[0, 'سر وقت'], [15, '۱۵ دقیقه'], [30, '۳۰ دقیقه'], [60, '۱ ساعت'], [1440, '۱ روز']];
+  if (pick.pre && !pres.some(function (x) { return x[0] === pick.pre; })) pres.push([pick.pre, fa(pick.pre) + ' دقیقه']);
+  var box = document.createElement('div');
+  box.id = 'rem-form'; box.dir = 'rtl';
+  box.innerHTML = '<div class="rf-in"><header><button type="button" data-rf="close" aria-label="بستن">✕</button><h2>' + (note ? 'ویرایش یادآور' : 'یادآور جدید') + '</h2></header>' +
+    '<section class="rf-main"><div class="rf-line"><input id="rf-title" maxlength="200" placeholder="عنوان" aria-label="عنوان">' + mic('rf-title') + '</div>' +
+    '<div class="rf-line"><input id="rf-item" maxlength="100" placeholder="موارد افزودنی" aria-label="مورد">' + mic('rf-item') + '<button type="button" data-rf="add">افزودن</button></div><ul id="rf-items"></ul>' +
+    '<div class="rf-date"><select id="rf-d" aria-label="روز">' + range(1, 31, j.jd) + '</select><select id="rf-m" aria-label="ماه">' + range(1, 12, j.jm, function (v) { return REM_MONTHS[v - 1]; }) + '</select><select id="rf-y" aria-label="سال">' + range(Math.min(j.jy, C.d2j(today()).jy), C.d2j(today()).jy + 5, j.jy) + '</select></div>' +
+    '<label class="rf-time">ساعت <input type="time" id="rf-at"></label></section>' +
+    '<div class="rf-side"><section><h3>اطلاع قبل از موعد</h3><div class="rf-chips" id="rf-pre">' + chips('pre', pres) + '</div><p id="rf-hint">برای اطلاع قبل از موعد، اول ساعت را انتخاب کنید.</p></section>' +
+    '<section><h3>تکرار</h3><div class="rf-chips">' + chips('rk', [['', 'بدون تکرار']].concat(Object.keys(REPEAT_NAMES).map(function (k) { return [k, REPEAT_NAMES[k]]; }))) + '</div></section></div>' +
+    '<footer><p id="rf-error" role="alert"></p><button type="button" data-rf="save">ذخیرهٔ یادآور</button></footer></div>';
+  document.body.appendChild(box);
+  var $ = function (id) { return document.getElementById(id); };
+  $('rf-title').value = n.t || ''; $('rf-at').value = n.at || '';
+  var draw = function () { $('rf-items').innerHTML = items.map(function (x, i) { return '<li><span>' + esc(x.t) + '</span><button type="button" data-drop="' + i + '" aria-label="حذف مورد">✕</button></li>'; }).join(''); };
+  var add = function () { var v = $('rf-item').value.trim(); if (v) items.push({ t: v, done: false }); $('rf-item').value = ''; draw(); };
+  var timed = function () { var on = !!$('rf-at').value; $('rf-pre').querySelectorAll('button').forEach(function (b) { b.disabled = !on; }); $('rf-hint').hidden = on; };
+  var store = function () {
+    add();
+    var title = $('rf-title').value.trim(), at = $('rf-at').value, jy = +$('rf-y').value, jm = +$('rf-m').value, jd = +$('rf-d').value;
+    var fail = function (m) { $('rf-error').textContent = m; };
+    if (!title) return fail('عنوان را بنویسید.');
+    var jdn = C.j2d(jy, jm, jd);
+    if (C.d2j(jdn).jm !== jm) return fail('این روز در آن ماه نیست.');
+    var moved = !note || jdn !== day || at !== (n.at || '') || pick.rk !== (n.rk || '');
+    if (moved && at && !pick.rk) {
+      var p = at.split(':'), g = C.d2g(jdn);
+      if (new Date(g.gy, g.gm - 1, g.gd, +p[0], +p[1]) <= new Date()) return fail('این زمان گذشته است.');
+    }
+    var x = note || { done: false };
+    x.t = title;
+    if (items.length) x.items = items; else delete x.items;
+    if (moved || pick.pre !== (n.pre || 0)) delete x.preOn;
+    if (at && pick.pre) x.pre = pick.pre; else delete x.pre;
+    if (moved) {
+      if (note) remRemove(note, key);
+      delete x.on; delete x.rang; delete x.rk; delete x.anc; x.done = false;
+      if (at) x.at = at; else delete x.at;
+      if (pick.rk && at) { x.rk = pick.rk; x.anc = C.d2j(jdn).jd; }
+      (state.notes[jdn] = notesOf(jdn)).push(x);
+    }
+    save(); unlockSound();
+    if (at && window.Notification && Notification.permission === 'default') Notification.requestPermission();
+    box.remove(); render(); remDraw();
+  };
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var d = b.dataset;
+    if (d.rf === 'close') return box.remove();
+    if (d.rf === 'add') return add();
+    if (d.rf === 'save') return store();
+    if (d.drop) { items.splice(+d.drop, 1); return draw(); }
+    if (d.mic) {
+      var r = new Speech(); r.lang = 'fa-IR';
+      r.onresult = function (ev) { $(d.mic).value = ev.results[0][0].transcript; };
+      r.onerror = function () { $('rf-error').textContent = 'صدا دریافت نشد.'; };
+      return r.start();
+    }
+    ['pre', 'rk'].forEach(function (name) {
+      if (d[name] === undefined) return;
+      pick[name] = name === 'pre' ? +d[name] : d[name];
+      b.parentNode.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+    });
+    if (pick.rk && !$('rf-at').value) $('rf-error').textContent = 'برای تکرار، ساعت را هم انتخاب کنید.';
+  });
+  box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'rf-item') { e.preventDefault(); add(); } });
+  $('rf-at').addEventListener('input', timed);
+  draw(); timed();
+}
+function remRemove(note, key) {
+  var list = notesOf(key), i = list.indexOf(note);
+  if (i >= 0) list.splice(i, 1);
+  if (!list.length) delete state.notes[key];
+}
+var remOpen = null;
 function remFilter(page) {
   var q = remQ.trim();
   page.querySelectorAll('.rem-item').forEach(function (r) { r.hidden = r.textContent.indexOf(q) < 0; });
@@ -1339,7 +1482,8 @@ function remDraw() {
   var d = new Date(), now = C.g2d(d.getFullYear(), d.getMonth() + 1, d.getDate());
   var mine = personalList(), shared = [];
   [window.Shared, window.Lan].forEach(function (x) { if (x && x.list) shared = shared.concat(x.list()); });
-  mine.forEach(function (i) { i.mine = true; });
+  mine.forEach(function (i, n) { i.mine = true; i.idx = n; });
+  remMine = mine;
   var sets = { all: mine.concat(shared), mine: mine, shared: shared };
   var list = sets[remTab].slice().sort(function (a, b) { return (a.jdn || 9e9) - (b.jdn || 9e9) || a.at.localeCompare(b.at); });
   var kind = function (i) { return i.done ? 'done' : i.jdn === null ? 'none' : i.jdn < now ? 'late' : i.jdn === now ? 'today' : 'next'; };
@@ -1347,20 +1491,30 @@ function remDraw() {
   var card = function (i) {
     var j = i.jdn === null ? null : C.d2j(i.jdn), gap = j ? i.jdn - now : 0;
     var rel = !j ? 'بدون تاریخ' : gap === 0 ? 'امروز' : gap === 1 ? 'فردا' : gap === -1 ? 'دیروز' : fa(Math.abs(gap)) + (gap < 0 ? ' روز پیش' : ' روز دیگر');
-    return '<article class="rem-item rem-' + (!j || i.jdn > now ? 'next' : i.jdn === now ? 'today' : 'late') + (i.done ? ' rem-done' : '') + '">' +
-      '<div class="rem-day">' + (j ? '<strong>' + fa(j.jd) + '</strong><span>' + REM_MONTHS[j.jm - 1] + '</span>' : '<strong>–</strong>') + '</div>' +
-      '<div class="rem-body"><b>' + esc(i.t) + '</b><small>' + rel + (i.at ? ' ساعت ' + fa(i.at) : '') + '</small><small class="rem-from">' + (i.mine ? '👤 شخصی' : '👥 ' + esc(i.from)) + '</small></div></article>';
+    var when = j ? fa(j.jd) + ' ' + REM_MONTHS[j.jm - 1] : rel;
+    if (j && Math.abs(gap) > 1 && !i.done) when += ' (' + rel + ')';
+    else if (j && Math.abs(gap) <= 1) when = rel;
+    var check = i.mine ? '<button type="button" class="rem-check" data-check="' + i.idx + '" aria-pressed="' + i.done + '" aria-label="' + (i.done ? 'برگرداندن به انجام‌نشده' : 'انجام شد') + '">' + (i.done ? '✓' : '') + '</button>'
+      : '<span class="rem-check rem-lock" title="اشتراکی: از بخش اشتراکی تیک بزنید">' + (i.done ? '✓' : '👥') + '</span>';
+    var sub = i.mine && i.note.items || [];
+    var extra = i.mine ? '<div class="rem-more">' + sub.map(function (x, k) { return '<button type="button" data-item="' + i.idx + ':' + k + '">' + (x.done ? '☑ ' : '☐ ') + esc(x.t) + '</button>'; }).join('') +
+      '<span><button type="button" data-edit="' + i.idx + '">✎ ویرایش</button><button type="button" data-del="' + i.idx + '">🗑 حذف</button></span></div>' : '';
+    return '<article data-i="' + (i.mine ? i.idx : '') + '" class="rem-item' + (i.mine && i.note === remOpen ? ' rem-full' : '') + ' rem-' + (!j || i.jdn > now ? 'next' : i.jdn === now ? 'today' : 'late') + (i.done ? ' rem-done' : '') + '">' + check +
+      '<div class="rem-body"><b>' + esc(i.t) + '</b>' + (i.mine ? '' : '<small>' + esc(i.from) + '</small>') + '</div>' +
+      '<span class="rem-src">' + (i.mine ? 'شخصی' : esc(i.from)) + '</span><small class="rem-when">' + when + (i.at ? ' · ' + fa(i.at) : '') + (sub.length ? ' · ☑ ' + fa(sub.filter(function (x) { return x.done; }).length) + '/' + fa(sub.length) : '') + '</small>' + extra + '</article>';
   };
   var groups = [['today', 'امروز'], ['late', 'عقب‌افتاده'], ['next', 'پیش رو'], ['none', 'بدون تاریخ']]
     .filter(function (g) { return !remWhen || remWhen === g[0]; })
     .map(function (g) { var x = of(g[0]); return x.length ? '<section class="rem-group"><h3>' + g[1] + '</h3><div class="rem-grid">' + x.map(card).join('') + '</div></section>' : ''; }).join('');
-  var done = remWhen ? [] : of('done');
-  var html = '<div class="rem-in"><header class="rem-head"><div><h2>یادآوری‌ها</h2><p>' + esc(fa(C.d2j(now).jd) + ' ' + REM_MONTHS[C.d2j(now).jm - 1] + ' ' + fa(C.d2j(now).jy)) + '</p></div><button type="button" data-rem="close" aria-label="بستن">✕</button></header>' +
+  var done = of('done').reverse();
+  var doneOnly = remWhen === 'done';
+  var shownDone = !remWhen || doneOnly ? done : [];
+  var html = '<div class="rem-in"><aside class="rem-side"><header class="rem-head"><div><h2>یادآوری‌ها</h2><p>' + esc(fa(C.d2j(now).jd) + ' ' + REM_MONTHS[C.d2j(now).jm - 1] + ' ' + fa(C.d2j(now).jy)) + '</p></div><div class="rem-actions"><button type="button" class="rem-new" data-new>＋ یادآور جدید</button><button type="button" data-rem="close" aria-label="بستن">✕</button></div></header>' +
     '<div class="rem-tabs">' + [['all', 'همه'], ['mine', 'شخصی'], ['shared', 'اشتراکی']].map(function (x) { return '<button type="button" data-rem="' + x[0] + '"' + (remTab === x[0] ? ' class="on"' : '') + '>' + x[1] + ' <em>' + fa(sets[x[0]].filter(function (i) { return !i.done; }).length) + '</em></button>'; }).join('') + '</div>' +
-    '<div class="rem-stats">' + [['late', 'عقب‌افتاده'], ['today', 'امروز'], ['next', 'پیش رو']].map(function (x) { return '<button type="button" data-when="' + x[0] + '" aria-pressed="' + (remWhen === x[0]) + '" class="rem-' + x[0] + '"><strong>' + fa(of(x[0]).length) + '</strong><span>' + x[1] + '</span></button>'; }).join('') + '</div>' +
-    '<input type="search" class="rem-search" placeholder="جست‌وجو در یادآوری‌ها" aria-label="جست‌وجو">' +
-    (groups || (done.length ? '' : '<p class="rem-empty">' + (remWhen ? 'در این بخش موردی نیست. دوباره روی همان عدد بزنید تا همه را ببینید.' : 'هنوز یادآوری ندارید. از «تقویم» یا «اشتراکی» یکی ثبت کنید.') + '</p>')) +
-    (done.length ? '<details class="rem-group"' + (remDoneOpen ? ' open' : '') + '><summary>انجام‌شده‌ها (' + fa(done.length) + ')</summary><div class="rem-grid">' + done.map(card).join('') + '</div></details>' : '') + '</div>';
+    '<div class="rem-stats"><button type="button" data-when="" class="rem-all" aria-pressed="' + !remWhen + '"><strong>' + fa(list.length - done.length) + '</strong><span>همهٔ باز</span></button>' + [['late', 'عقب‌افتاده'], ['today', 'امروز'], ['next', 'پیش رو'], ['done', 'انجام‌شده']].map(function (x) { return '<button type="button" data-when="' + x[0] + '" aria-pressed="' + (remWhen === x[0]) + '" class="rem-' + (x[0] === 'done' ? 'ok' : x[0]) + '"><strong>' + fa(of(x[0]).length) + '</strong><span>' + x[1] + '</span></button>'; }).join('') + '</div>' +
+    '</aside><main class="rem-main"><input type="search" class="rem-search" placeholder="جست‌وجو در یادآوری‌ها" aria-label="جست‌وجو">' +
+    (groups || (shownDone.length ? '' : '<p class="rem-empty">' + (remWhen ? 'در این بخش موردی نیست. دوباره روی همان عدد بزنید تا همه را ببینید.' : 'هنوز یادآوری ندارید. با «یادآور جدید» یکی ثبت کنید.') + '</p>')) +
+    (shownDone.length ? '<details class="rem-group"' + (remDoneOpen || doneOnly ? ' open' : '') + '><summary>انجام‌شده‌ها (' + fa(done.length) + ')</summary><div class="rem-grid">' + shownDone.map(card).join('') + '</div></details>' : '') + '</main></div>';
   if (html === remLast && page.firstChild) return;
   var typing = document.activeElement && document.activeElement.className === 'rem-search';
   page.innerHTML = remLast = html;
@@ -1368,7 +1522,7 @@ function remDraw() {
   input.value = remQ;
   if (typing) input.focus();
   var details = page.querySelector('details');
-  if (details) details.addEventListener('toggle', function () { remDoneOpen = details.open; });
+  if (details && !doneOnly) details.addEventListener('toggle', function () { remDoneOpen = details.open; });
   remFilter(page);
 }
 (function () {
@@ -1376,6 +1530,7 @@ function remDraw() {
   if (!nav) return;
   var button = document.createElement('button');
   button.type = 'button';
+  button.setAttribute('data-rem-nav', '');
   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg><span>یادآوری‌ها</span>';
   nav.insertBefore(button, nav.querySelector('[data-tab="prayer"]')); /* کنار تقویم تا در موبایل دیده شود */
   button.addEventListener('click', function () {
@@ -1385,6 +1540,20 @@ function remDraw() {
       page.addEventListener('click', function (e) {
         var w = e.target.closest('[data-when]');
         if (w) { remWhen = remWhen === w.dataset.when ? '' : w.dataset.when; return remDraw(); }
+        var c = e.target.closest('[data-check]');
+        if (c) { var note = remMine[+c.dataset.check].note; note.done = !note.done; save(); render(); return remDraw(); }
+        if (e.target.closest('[data-new]')) return remForm();
+        var it = e.target.closest('[data-item]');
+        if (it) { var at = it.dataset.item.split(':'), x = remMine[+at[0]].note.items[+at[1]]; x.done = !x.done; save(); return remDraw(); }
+        var ed = e.target.closest('[data-edit]');
+        if (ed) { var m = remMine[+ed.dataset.edit]; return remForm(m.note, m.key); }
+        var del = e.target.closest('[data-del]');
+        if (del) {
+          if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'برای حذف دوباره بزنید'; return; }
+          var gone = remMine[+del.dataset.del]; remRemove(gone.note, gone.key); save(); render(); return remDraw();
+        }
+        var row = e.target.closest('.rem-item');
+        if (row) { var open = row.classList.toggle('rem-full'); remOpen = open && row.dataset.i !== '' ? remMine[+row.dataset.i].note : null; return; }
         var b = e.target.closest('[data-rem]');
         if (!b) return;
         if (b.dataset.rem === 'close') return page.remove();
@@ -1395,16 +1564,30 @@ function remDraw() {
     }
     remDraw();
   });
+  applyMenuOrder();
   setInterval(remDraw, 15000);
   var css = document.createElement('style');
-  css.textContent = '#rem-page{position:fixed;inset:0;z-index:800;overflow:auto;background:#14162b;color:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 48px}#rem-page [hidden]{display:none!important}.rem-in{max-width:940px;margin:auto}' +
-    '.rem-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}#rem-page h2{margin:0;font-size:26px;color:#fff}.rem-head p{margin:2px 0 0;color:#a9adcf}#rem-page button{font:inherit;color:#fff;border:0;cursor:pointer;background:#232645}#rem-page :focus-visible{outline:2px solid #9f8cff;outline-offset:2px}.rem-head button{width:44px;height:44px;border-radius:50%}' +
-    '.rem-tabs{display:flex;background:#232645;border-radius:14px;padding:4px}#rem-page .rem-tabs button{flex:1;padding:10px;border-radius:11px;background:none}#rem-page .rem-tabs button.on{background:#6c5ce7;font-weight:700}.rem-tabs em{font-style:normal;font-size:12px;opacity:.75;margin-inline-start:4px}' +
-    '.rem-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}#rem-page .rem-stats button{border-radius:14px;padding:12px 4px;border:2px solid transparent}#rem-page .rem-stats button[aria-pressed=true]{border-color:currentColor}.rem-stats strong{display:block;font-size:28px;line-height:1.2}.rem-stats span{font-size:13px}' +
-    '#rem-page .rem-search{width:100%;box-sizing:border-box;font:inherit;color:#fff;background:#1d2039;border:1px solid #353960;border-radius:12px;padding:12px 14px}#rem-page h3,#rem-page summary{font-size:15px;color:#a9adcf;margin:22px 0 8px}#rem-page summary{cursor:pointer}' +
-    '.rem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px}.rem-item{display:flex;gap:14px;align-items:center;background:#1d2039;border-radius:14px;padding:12px;border-inline-start:4px solid currentColor}.rem-day{min-width:56px;text-align:center;border-inline-end:1px solid #353960;padding-inline-end:12px}.rem-day strong{display:block;font-size:24px;line-height:1.2}.rem-day span{font-size:12px}.rem-body{min-width:0;overflow-wrap:anywhere}.rem-body b{display:block;font-size:16px}.rem-body small{display:block}.rem-body .rem-from{color:#a9adcf}' +
-    '#rem-page .rem-late{color:#ff7b7b}#rem-page .rem-today{color:#52e08a}#rem-page .rem-next{color:#fff}.rem-done{opacity:.6}.rem-done b{text-decoration:line-through}.rem-empty{text-align:center;color:#a9adcf;padding:48px 12px}';
-  document.addEventListener('keydown', function (e) { var p = document.getElementById('rem-page'); if (e.key === 'Escape' && p) p.remove(); });
+  css.textContent = '#rem-page{position:fixed;inset:0;z-index:800;overflow:auto;background:radial-gradient(120% 50% at 100% 0,color-mix(in srgb,var(--a) 28%,transparent),transparent),radial-gradient(100% 45% at 0 55%,color-mix(in srgb,var(--b) 20%,transparent),transparent),var(--bg);color:var(--text);padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(24px + env(safe-area-inset-bottom,0px))}#rem-page [hidden]{display:none!important}.rem-in{max-width:1100px;margin:auto}' +
+    '.rem-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.rem-head>div{display:flex;align-items:baseline;gap:10px}#rem-page h2{margin:0;font-size:19px;color:var(--text)}.rem-head p{margin:0;font-size:12px;color:var(--soft)}#rem-page button{font:inherit;color:var(--text);border:0;cursor:pointer;background:var(--card)}#rem-page :focus-visible{outline:2px solid #9f8cff;outline-offset:2px}#rem-page .rem-head button{width:34px;height:34px;padding:0;border-radius:50%}' +
+    '.rem-tabs{display:flex;background:var(--card);border-radius:10px;padding:2px}#rem-page .rem-tabs button{flex:1;padding:5px;border-radius:8px;background:none;font-size:13px}#rem-page .rem-tabs button.on{background:var(--a);color:#fff;font-weight:700}.rem-tabs em{font-style:normal;opacity:.75;margin-inline-start:4px}' +
+    '.rem-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:6px 0}#rem-page .rem-stats button{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:5px;border-radius:10px;padding:4px 2px;border:2px solid transparent}#rem-page .rem-stats button[aria-pressed=true]{border-color:currentColor}.rem-stats strong{font-size:16px}.rem-stats span{font-size:11px}' +
+    '#rem-page .rem-search{width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:0}#rem-page h3,#rem-page summary{font-size:13px;color:var(--soft);margin:10px 0 4px}#rem-page summary{cursor:pointer}' +
+    '.rem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:4px}.rem-item{display:flex;gap:8px;align-items:center;min-height:38px;background:var(--card);border-radius:9px;padding:3px 8px;border-inline-start:3px solid currentColor;cursor:pointer}.rem-body{flex:1;min-width:0}.rem-body b,.rem-body small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}.rem-body b{font-size:14px}.rem-body small{font-size:11px;color:var(--soft)}.rem-full .rem-body b,.rem-full .rem-body small{white-space:normal;overflow-wrap:anywhere}.rem-when{flex:none;font-size:11px}' +
+    '#rem-page .rem-check{flex:none;width:26px;height:26px;padding:0;border-radius:50%;border:2px solid currentColor;background:none;color:inherit;display:grid;place-items:center;font-size:14px;box-sizing:border-box}#rem-page .rem-lock{border-color:transparent;font-size:12px}' +
+    '#rem-page .rem-late{color:var(--red)}#rem-page .rem-today,#rem-page .rem-ok{color:var(--ok)}#rem-page .rem-next{color:var(--text)}.rem-done{opacity:.65}.rem-done b{text-decoration:line-through}.rem-empty{text-align:center;color:var(--soft);padding:24px 12px}.rem-src,#rem-page .rem-stats .rem-all{display:none}' +
+    '@media (min-width:900px){#rem-page{padding:0;overflow:hidden}.rem-in{display:flex;max-width:none;height:100%}' +
+    '.rem-side{flex:0 0 250px;box-sizing:border-box;overflow:auto;padding:20px 14px;background:color-mix(in srgb,var(--card) 60%,transparent);border-inline-end:1px solid var(--line)}.rem-main{flex:1;min-width:0;overflow:auto;padding:20px 28px}.rem-main>*{max-width:1100px;margin-inline:auto}' +
+    '.rem-head{margin-bottom:18px}.rem-head>div{display:block}#rem-page h2{font-size:21px}' +
+    '.rem-tabs{display:block;background:none;padding:0;margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:12px}#rem-page .rem-tabs button,#rem-page .rem-stats button{display:flex;flex-direction:row-reverse;justify-content:space-between;width:100%;box-sizing:border-box;padding:8px 12px;font-size:14px;text-align:start}.rem-tabs em{font-size:13px}#rem-page .rem-tabs button{flex-direction:row}' +
+    '.rem-stats{display:block;margin:0}#rem-page .rem-stats button,#rem-page .rem-stats .rem-all{display:flex;background:none;border:0;border-radius:8px;margin-bottom:2px}#rem-page .rem-stats button[aria-pressed=true]{background:var(--card2)}.rem-stats strong{font-size:14px}.rem-stats span{font-size:14px}' +
+    '#rem-page .rem-search{display:block;max-width:1100px;padding:9px 14px}#rem-page h3,#rem-page summary{margin-top:18px}' +
+    '.rem-grid{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden}.rem-item{min-height:40px;border-radius:0;border-bottom:1px solid var(--line);padding:4px 12px;gap:14px}.rem-item:last-child{border-bottom:0}.rem-item:hover{background:var(--card2)}.rem-body small{display:none}.rem-src{display:block;flex:0 0 170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--soft)}.rem-when{flex:0 0 160px;font-size:12px}#rem-page .rem-check{width:22px;height:22px}}';
+  css.textContent += '.rem-actions{display:flex;gap:8px;align-items:center}#rem-page .rem-head .rem-new{width:auto;height:34px;padding:0 14px;border-radius:99px;background:var(--a);color:#fff}.rem-more{display:none}.rem-item.rem-full{flex-wrap:wrap}.rem-full .rem-more{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex-basis:100%;padding-block:4px}#rem-page .rem-more button{background:var(--card2);border-radius:8px;padding:3px 10px;font-size:13px}.rem-more span{display:flex;gap:6px}' +
+    '#rem-form{position:fixed;inset:0;z-index:810;overflow:auto;background:var(--bg);color:var(--text);padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(20px + env(safe-area-inset-bottom,0px))}#rem-form [hidden]{display:none}.rf-in{max-width:520px;margin:auto;display:grid;gap:12px}.rf-in header{display:flex;align-items:center;gap:12px}#rem-form h2{margin:0;font-size:20px;color:var(--text)}#rem-form h3{margin:0 0 8px;font-size:15px}.rf-side{display:grid;gap:12px;align-content:start}#rem-form section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;min-width:0}.rf-main{display:grid;gap:10px;align-content:start}' +
+    '#rem-form input,#rem-form select{box-sizing:border-box;min-width:0;min-height:46px;margin:0;font:inherit;font-size:16px;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:6px 12px}#rem-form button{font:inherit;color:var(--text);background:none;border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}#rem-form button[aria-pressed=true],#rem-form footer button{background:var(--a);border-color:var(--a);color:#fff}#rem-form button:disabled{opacity:.4;cursor:default}#rem-form :focus-visible{outline:2px solid var(--a);outline-offset:2px}' +
+    '.rf-line{display:flex;gap:6px;align-items:center}.rf-line input{flex:1}#rf-items{list-style:none;margin:0;padding:0}#rf-items li{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;padding:3px 0}.rf-date{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:6px}.rf-time{display:flex;align-items:center;gap:10px}.rf-time input{flex:1}.rf-chips{display:flex;flex-wrap:wrap;gap:6px}#rf-hint{margin:8px 0 0;font-size:12px;color:var(--soft)}#rf-error{margin:0 0 6px;color:var(--red);text-align:center}#rem-form footer button{width:100%;padding:12px;font-weight:700}' +
+    '@media (min-width:900px){.rf-in{max-width:860px;grid-template-columns:1fr 1fr;padding-top:24px}.rf-in header,.rf-in footer{grid-column:1/-1}}';
+  document.addEventListener('keydown', function (e) { var p = document.getElementById('rem-page'); var f = document.getElementById('rem-form'); if (e.key !== 'Escape') return; if (f) f.remove(); else if (p) p.remove(); });
   document.head.appendChild(css);
 })(); /* زنگ یادآورهای اشتراکی (shared.js) */
 /* پل برای desktop-alarm.js */
@@ -1450,6 +1633,8 @@ function cleanNotes(all) {
   Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
     if (!/^\d+$/.test(k) || !Array.isArray(all[k])) return;
     var list = all[k].filter(function (n) { return n && typeof n.t === 'string'; }).map(function (n) { var x = { t: n.t.slice(0, 200), done: n.done === true };
+      if (Array.isArray(n.items)) x.items = n.items.filter(function (y) { return y && typeof y.t === 'string'; }).map(function (y) { return { t: y.t.slice(0, 100), done: y.done === true }; });
+      if (n.pre > 0) { x.pre = +n.pre; if (Number.isInteger(n.preOn)) x.preOn = n.preOn; }
       if (/^\d\d:\d\d$/.test(n.at)) { x.at = n.at; if (n.rang === true) x.rang = true; if (Number.isInteger(n.on)) x.on = n.on; if (REPEAT_NAMES[n.rk]) { x.rk = n.rk; x.anc = +n.anc || undefined; } }
       return x; });
     if (list.length) out[k] = list;
