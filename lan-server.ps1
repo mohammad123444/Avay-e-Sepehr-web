@@ -4,8 +4,8 @@ $Password = ''   # optional, ASCII
 $root = [IO.Path]::GetFullPath($PSScriptRoot)
 $file = Join-Path $root 'lan-data.json'
 $utf8 = New-Object Text.UTF8Encoding $false
-$db = @{ groups = @(); items = @() }
-if (Test-Path $file) { $j = [IO.File]::ReadAllText($file, $utf8) | ConvertFrom-Json; $db = @{ groups = @($j.groups); items = @($j.items) } }
+$db = @{ groups = @(); items = @(); names = @{} }
+if (Test-Path $file) { $j = [IO.File]::ReadAllText($file, $utf8) | ConvertFrom-Json; $db = @{ groups = @($j.groups); items = @($j.items); names = @{} }; if ($j.names) { foreach ($p in $j.names.PSObject.Properties) { $db.names[$p.Name] = @($p.Value) } } }
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.mjs'='text/javascript'; '.css'='text/css'; '.png'='image/png'; '.webp'='image/webp'; '.woff2'='font/woff2'; '.wasm'='application/wasm'; '.gz'='application/gzip'; '.webmanifest'='application/manifest+json' }
 
 function Send($s, $code, $type, [byte[]]$body) {
@@ -33,7 +33,7 @@ function Get-LanIps {
 $seen = @{}
 function State {
   $names = @($seen.Keys | Where-Object { ((Get-Date) - $seen[$_]).TotalSeconds -lt 90 } | Sort-Object)
-  return @{ groups = @($db.groups); items = @($db.items); users = $names; ips = @(Get-LanIps); pc = "$env:COMPUTERNAME" }
+  return @{ groups = @($db.groups); items = @($db.items); names = $db.names; users = $names; ips = @(Get-LanIps); pc = "$env:COMPUTERNAME" }
 }
 # write to a temp file first, keep one backup per day (last 30)
 function Save {
@@ -59,6 +59,12 @@ function Serve($c) {
     if ($h['X-Lan'] -ne '1' -or ($Password -and [Uri]::UnescapeDataString("$($h['X-Key'])") -cne $Password)) { Send $s '401 Unauthorized' 'text/plain' @(); return }
     $who = [Uri]::UnescapeDataString("$($h['X-Name'])")
     if ($who) { $seen[$who] = Get-Date }
+    # remember every name of each browser, newest last
+    if ($who -and $h['X-Uid']) {
+      $id = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes("$($h['X-Uid'])"))).Replace('-', '').ToLower()
+      $old = @($db.names[$id] | Where-Object { $_ })
+      if (-not $old.Count -or $old[-1] -cne $who) { $db.names[$id] = @($old | Where-Object { $_ -cne $who }) + $who; Save }
+    }
     if ($method -eq 'POST') {
       $n = [int]$h['Content-Length']; if ($n -le 0 -or $n -gt 100000) { return }
       $buf = New-Object byte[] $n; $got = 0

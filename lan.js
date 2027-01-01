@@ -105,7 +105,7 @@ var keep = function () { put('avaye-lan-keys', JSON.stringify(keys)); };
 var groupOf = function (id) { return db.groups.filter(function (g) { return g.id === id; })[0]; };
 var locked = function (g) { return !!(g && g.salt && !(keys[g.id] && unseal(keys[g.id], g.check) === 'ok')); };
 /* فقط یادآورهای بازشده نمایش داده می‌شوند و زنگ می‌زنند */
-function view(j) {
+function decoded(j) {
   var items = [];
   j.items.forEach(function (i) {
     if (!i.enc) return items.push(i);
@@ -113,6 +113,19 @@ function view(j) {
     if (v) { v.id = i.id; v.group = i.group; v.owner = i.owner; items.push(v); }
   });
   var out = {}; Object.keys(j).forEach(function (k) { out[k] = j[k]; }); out.items = items;
+  return out;
+}
+/* اسم تازهٔ هر کاربر روی پیام‌های قبلی او هم نشان داده می‌شود */
+function view(data) {
+  var out = decoded(data), names = (data && data.names) || {}, alias = {}, all = Object.keys(names).map(function (k) { return [].concat(names[k]); });
+  all.forEach(function (h) { h.slice(0, -1).forEach(function (o) { alias[o] = h[h.length - 1]; }); });
+  all.forEach(function (h) { delete alias[h[h.length - 1]]; });
+  out.items = out.items.map(function (i) {
+    var c = Object.assign({}, i), mine = [].concat(names[i.owner] || []);
+    c.by = mine.length ? mine[mine.length - 1] : alias[c.by] || c.by;
+    if (c.to) c.to = alias[c.to] || c.to;
+    return c;
+  });
   return out;
 }
 db = view(raw);
@@ -222,7 +235,8 @@ function draw() {
   else if (online === 'key') body = '<div class="card"><form data-f="key">' + field('رمز سرور', '<input name="v" type="password" required>') + '<button class="main">ورود</button></form></div>';
   else if (!get('avaye-lan-name')) body = '<div class="card"><form data-f="name">' + field('اسم شما (همکاران شما را با این اسم می‌بینند)', '<input name="v" maxlength="60" required autofocus placeholder="مثلاً: رضایی - حسابداری">') + '<button class="main">شروع</button></form><p>💡 برای دفعهٔ بعد: کلیدهای <b dir="ltr">Ctrl + D</b> را بزنید تا این صفحه در مرورگر نشان شود.</p></div>';
   else if (!db.groups.some(function (g) { return g.id === group; })) {
-    body = '<div class="ln-empty"><i>🗂</i><h3>' + (db.groups.length ? 'یک گروه را انتخاب کنید' : 'اولین گروه را بسازید') + '</h3><p>نام گروه را در ستون کناری بنویسید، سپس دعوت‌نامه را برای همکاران بفرستید.</p></div>';
+    body = '<div class="ln-two"><div class="card"><h3>➕ ساخت گروه تازه</h3><p>شما مدیر این گروه می‌شوید.</p><form data-f="group">' + field('نام گروه', '<input name="v" maxlength="80" required placeholder="مثلاً: واحد مالی">') + '<button class="main">ساخت گروه</button></form></div>' +
+      '<div class="card"><h3>✉️ پیوستن با دعوت‌نامه</h3><p>پیام مدیر گروه را بچسبانید.</p><form data-f="join">' + field('دعوت‌نامه', '<input name="v" required placeholder="Ctrl + V">') + '<button class="main">پیوستن</button></form></div></div>';
   } else if (locked(groupOf(group)) && groupOf(group).auto) {
     body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><p>برای ورود به این گروه، روی پیوند دعوت‌نامه کلیک کنید.</p></div>';
   } else if (locked(groupOf(group))) {
@@ -238,7 +252,7 @@ function draw() {
     };
     var done = list.filter(function (i) { return i.done; });
     var people = (db.users || []).concat(e.to ? [e.to] : []).filter(function (n, k, a) { return a.indexOf(n) === k; });
-    body = '<h3 class="ln-title">' + esc(groupOf(group).name) + '</h3>' + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
+    body = '<h3 class="ln-title">' + esc(groupOf(group).name) + '</h3>' + btn('copy', '📋 کپی دعوت‌نامه برای اعضا', '', 'sh-link') + (groupOf(group).salt ? btn('lock', '🔒 قفل کردن گروه روی این رایانه', '') : btn('secure', '🔐 رمزگذاری این گروه', '', 'main')) + '<input type="search" data-find placeholder="🔎 جست‌وجو">' +
       list.filter(function (i) { return !i.done; }).map(row).join('') +
       (done.length ? '<details class="sh-done"><summary>انجام‌شده‌ها (' + done.length + ')</summary>' + done.map(row).join('') + '</details>' : '') +
       '<div class="card"><form data-f="item">' + field(editing ? 'ویرایش یادآوری' : 'یادآوری تازه', '<input name="title" maxlength="300" required value="' + esc(e.title) + '">') +
@@ -251,8 +265,8 @@ function draw() {
   if (ready) {
     var side = db.groups.map(function (g) { return btn('open', '<i>' + (locked(g) ? '🔒' : '👥') + '</i><span>' + esc(g.name) + '</span><em>' + db.items.filter(function (i) { return i.group === g.id && !i.done; }).length + '</em>', g.id, 'ln-group' + (g.id === group ? ' on' : '')); }).join('');
     body = '<div class="ln-app"><aside><h4>گروه‌ها</h4>' + side +
-      '<form data-f="group">' + field('گروه تازه', '<input name="v" maxlength="80" required placeholder="مثلاً: واحد مالی">') + '<button class="main">＋ ساخت گروه</button></form>' +
-      '<h4>حاضر در شبکه</h4><p class="ln-users">' + esc((db.users || []).join('، ') || '—') + '</p>' + (SERVER ? btn('rename', '👤 ' + esc(name) + ' · تغییر اسم', '', 'ln-me') : '') + '</aside><main>' + inviteCard() + body + '</main></div>';
+      btn('back', '＋ گروه تازه / پیوستن', '', 'main') +
+      '<h4>حاضر در شبکه</h4><p class="ln-users">' + esc((db.users || []).join('، ') || '—') + '</p>' + (SERVER ? btn('rename', '👤 ' + esc(name) + ' · تغییر اسم', '', 'ln-me') : '') + '</aside><main>' + body + '</main></div>';
   }
   page.className = 'lan';
   page.innerHTML = '<div class="sh-in' + (ready ? '' : ' ln-narrow') + '"><header class="sh-head"><button type="button" class="sh-back" data-l="close" aria-label="بستن">›</button><div><h2>یادآورهای اشتراکی</h2><small>شبکهٔ داخلی</small></div><b class="ln-state' + (online === true ? ' ok' : '') + '">' + (online === true ? 'متصل' : 'قطع') + '</b></header>' +
@@ -300,6 +314,13 @@ function open() {
     page.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = e.target, kind = f.dataset.f, v = f.elements.v && f.elements.v.value.trim();
+      if (kind === 'join') {
+        e.preventDefault();
+        var m = v.match(/#lanjoin=([a-z0-9]+)(?:\.([0-9a-f]{128}))?/);
+        if (!m || !db.groups.some(function (g) { return g.id === m[1]; })) return alert('این دعوت‌نامه برای گروه‌های این شبکه نیست. کل پیام را بچسبانید.');
+        if (m[2]) { keys[m[1]] = m[2]; keep(); db = view(raw); }
+        group = m[1]; editing = null; document.activeElement.blur(); return draw();
+      }
       document.activeElement.blur();
       if (kind === 'ip') {
         var ip = address(v);

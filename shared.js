@@ -71,6 +71,7 @@ function authed(method, path, body) {
     return renew().then(function (ok) { return ok ? call(method, path, body, data.access) : r; });
   }).then(function (r) { if (!r.ok) throw failure(r); return r.body; });
 }
+var nm = function (n) { return (data.alias || {})[n] || n; };
 var rpc = function (name, args) { return authed('POST', '/rest/v1/rpc/' + name, args || {}); };
 function signIn(name) {
   return call('POST', '/auth/v1/signup', {}).then(function (r) {
@@ -86,11 +87,15 @@ function sync() {
   if (running) return running;
   if (!server().url || !data.uid) return Promise.resolve();
   status = 'در حال همگام‌سازی…'; drawStatus();
-  running = Promise.all([authed('GET', '/rest/v1/spaces?select=id,name'), authed('GET', '/rest/v1/space_members?user_id=eq.' + data.uid + '&select=space_id,role'), authed('GET', '/rest/v1/space_members?select=space_id,display_name').catch(function () { return []; })]).then(function (got) {
+  running = Promise.all([authed('GET', '/rest/v1/spaces?select=id,name'), authed('GET', '/rest/v1/space_members?user_id=eq.' + data.uid + '&select=space_id,role'), authed('GET', '/rest/v1/space_members?select=*').catch(function () { return []; })]).then(function (got) {
     var roles = {}; got[1].forEach(function (m) { roles[m.space_id] = m.role; });
     var names = {}; got[0].forEach(function (s) { names[s.id] = s.name; });
     data.spaces.forEach(function (s) { s.gone = !(s.id in names); if (!s.gone) { s.name = names[s.id]; s.role = roles[s.id] || 'member'; } });
-    data.spaces.forEach(function (s) { var p = got[2].filter(function (m) { return m.space_id === s.id; }).map(function (m) { return m.display_name; }); if (p.length) s.people = p; });
+    /* اسم‌های قبلی هر عضو به اسم تازه‌اش برمی‌گردد */
+data.alias = {};
+got[2].forEach(function (m) { (m.old_names || []).forEach(function (o) { if (o !== m.display_name) data.alias[o] = m.display_name; }); });
+got[2].forEach(function (m) { delete data.alias[m.display_name]; });
+data.spaces.forEach(function (s) { var p = got[2].filter(function (m) { return m.space_id === s.id; }).map(function (m) { return m.display_name; }); if (p.length) s.people = p; });
     keep();
     return data.spaces.filter(function (s) { return !s.gone; }).reduce(function (chain, s) { return chain.then(function () { return syncSpace(s); }); }, Promise.resolve());
   }).then(function () {
@@ -126,7 +131,7 @@ function syncSpace(s) {
         return chain.then(function () { return decrypt(s.key, row.payload); }).then(function (r) {
           var old = item(row.id);
           if (r && !(old && old.dirty && old.at > row.updated_at)) {
-            if (!old && s.rev && !row.deleted && row.created_by !== data.uid && (!r.to || r.to === data.name)) notify(s, r);
+            if (!old && s.rev && !row.deleted && row.created_by !== data.uid && (!r.to || nm(r.to) === data.name)) notify(s, r);
             if (!old) data.items.push(old = { id: row.id });
             Object.assign(old, { space: s.id, r: r, at: row.updated_at, deleted: row.deleted, dirty: false, by: row.created_by });
           }
@@ -181,7 +186,7 @@ function due() {
   if (off() || !data.ring || !window.AppRing) return;
   var now = Date.now(), list = [];
   data.items.forEach(function (i) {
-    var s = space(i.space), at = i.deleted || i.r.done || (i.r.to && i.r.to !== data.name) || !s || s.gone ? null : epoch(i.r);
+    var s = space(i.space), at = i.deleted || i.r.done || (i.r.to && nm(i.r.to) !== data.name) || !s || s.gone ? null : epoch(i.r);
     if (at === null || now < at || now - at > WINDOW || data.fired[i.id] === at) return;
     data.fired[i.id] = at; list.push({ at: two(i.r.h) + ':' + two(i.r.mi || 0), t: i.r.title + ' · ' + s.name });
   });
@@ -272,7 +277,7 @@ function draw() {
       '<div class="sh-row">' + field('روز', list('jd', 1, 31, i ? r.jd : today.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
       field('ساعت زنگ (خالی = بدون زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
       field('تکرار', '<select name="rk">' + Object.keys(REPEATS).concat(r.rk === 'weekdays' ? ['weekdays'] : []).map(function (k) { return '<option value="' + k + '"' + ((r.rk || 'none') === k ? ' selected' : '') + '>' + (REPEATS[k] || 'روزهای انتخابی (از گوشی)') + '</option>'; }).join('') + '</select>') +
-      '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + (s.people || []).concat(r.to ? [r.to] : []).filter(function (n, k, a) { return n && a.indexOf(n) === k; }).map(function (n) { return '<option' + (n === r.to ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
+      '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + (s.people || []).concat(r.to ? [nm(r.to)] : []).filter(function (n, k, a) { return n && a.indexOf(n) === k; }).map(function (n) { return '<option' + (n === nm(r.to) ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
       field('اهمیت', '<select name="high"><option value="">عادی</option><option value="1"' + (r.high ? ' selected' : '') + '>مهم ❗</option></select>') + '</div>' +
       '<details' + (r.loc || (r.items || []).length ? ' open' : '') + '><summary>مکان و چک‌لیست (اختیاری)</summary>' +
       field('مکان', '<input name="loc" maxlength="200" value="' + esc(r.loc || '') + '">') +
@@ -294,7 +299,7 @@ function draw() {
     var mine = itemsOf(s.id);
     var row = function (i) {
       var r = i.r, can = canChange(i), id = ' data-id="' + i.id + '"', at = epoch(r), late = !r.done && at !== null && at < Date.now();
-      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b>' + (r.to ? '<small>برای ' + esc(r.to) + '</small>' : '') +
+      return '<div class="sh-item' + (r.done ? ' done' : '') + (late ? ' late' : '') + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (r.done ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b>' + (r.to ? '<small>برای ' + esc(nm(r.to)) + '</small>' : '') +
         (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
         (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
         (canDelete(i) ? '<div class="sh-actions">' + (can ? btn('edit', '✎ ویرایش', id, 'sh-link') : '') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط نویسنده می‌تواند ویرایش کند</small>') + '</div></div>';
@@ -325,7 +330,8 @@ function draw() {
         return tile('space', window.DESKTOP ? esc(Array.from(g.name.trim())[0] || '؟') : '👥', esc(g.name), (n ? fa(n) + ' یادآوری فعال' : 'بدون یادآوری فعال') + (g.role === 'owner' ? ' · مالک' : ''), ' data-id="' + g.id + '"');
       }).join('') : empty('👥', 'هنوز گروهی ندارید', 'یک گروه بسازید، یا اگر دعوت‌نامه دارید به گروه بپیوندید.')) +
       '</section><aside class="sh-side"><h3 class="sh-title">افزودن گروه</h3>' + tile('create', '➕', 'ساخت گروه تازه', 'من دیگران را دعوت می‌کنم') + tile('join', '✉️', 'پیوستن با دعوت‌نامه', 'کسی برایم دعوت فرستاده') +
-      '<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label></aside></div>';
+      '<form data-form="myname" class="card">' + field('اسم من', '<input name="me" maxlength="60" required value="' + esc(data.name) + '">') + '<button class="main">تغییر اسم</button></form>' +
+'<label class="sh-switch"><span><b>زنگ یادآوری‌ها</b><small>وقتی برنامه باز است</small></span><input type="checkbox" data-ring' + (data.ring ? ' checked' : '') + '></label></aside></div>';
   }
   var top = view.at === 'home' || !data.uid;
   page.innerHTML = '<div class="sh-in' + (view.at === 'home' && data.uid ? ' sh-home' : window.DESKTOP && data.uid ? ' sh-home sh-wide' + (s && (view.at === 'space' || view.at === 'members') ? '' : ' sh-narrow') : '') + '"><header class="sh-head"><button type="button" class="sh-back" data-sh="' + (top ? 'close' : 'up') + '" aria-label="بازگشت">' + ARROW + '</button><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></header>' + (window.Lan && view.at === 'home' ? '<div class="sh-row"><button type="button" class="main">🌐 اینترنت</button><button type="button" class="pill" data-sh="lan">🖧 شبکهٔ داخلی</button></div>' : '') + body +
@@ -430,7 +436,10 @@ function submitted(e) {
       box.scrollIntoView({ block: 'nearest' });
       say('');
     }));
-  } else if (kind === 'rename') {
+  } else if (kind === 'myname') {
+var me = f.me.value.trim();
+if (me && me !== data.name) busy(rpc('rename_me', { p_name: me }).then(function () { data.alias = data.alias || {}; data.alias[data.name] = me; delete data.alias[me]; data.name = me; keep(); document.activeElement.blur(); draw(); }));
+} else if (kind === 'rename') {
     var n = f.name.value.trim();
     if (n) busy(rpc('rename_space', { p_space: s.id, p_name: n }).then(function () { s.name = n; keep(); draw(); }));
   } else if (kind === 'item') {
