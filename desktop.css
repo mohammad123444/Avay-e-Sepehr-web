@@ -304,3 +304,9 @@ nav#tabs #al-open,nav#tabs #guide-open{display:none}
 [data-order]{cursor:grab}
 .menu-move{display:flex;gap:4px;margin-inline-start:auto}
 .menu-move button{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--card2);color:var(--text);font:11px/1 system-ui;cursor:pointer}
+/* فهرست مرتب‌سازی: عمودی، مثل ستون منو؛ دکمه‌ها کلیک‌پذیر */
+body[data-page=more] #view .set-group:has([data-order]){display:flex;flex-direction:column}
+body[data-page=more] #view .set[data-order]{flex-direction:row;justify-content:flex-start;text-align:start;min-height:52px;padding:6px 14px;gap:12px;border-inline-start:0;border-top:1px solid var(--line)}
+body[data-page=more] #view .set[data-order] span:not(.menu-move){flex:1;align-items:flex-start}
+body[data-page=more] #view .set[data-order] span.menu-move{flex:none;flex-direction:row;pointer-events:auto;margin:0}
+body[data-page=more] #view .set[data-order] .menu-move button{width:34px;height:30px;min-height:0}
