@@ -822,6 +822,15 @@ function applyTheme() {
   document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
   document.querySelector('meta[name=theme-color]').content = light ? '#f6f1e6' : '#0d1230';
 }
+/* پیام نسخهٔ تازه جدا از پیام‌های کوتاه است تا با آن‌ها پاک نشود */
+function updateBar() {
+  if (document.getElementById('newver')) return;
+  var bar = document.createElement('div');
+  bar.id = 'newver'; bar.setAttribute('role', 'status');
+  bar.style.cssText = 'position:fixed;top:calc(8px + env(safe-area-inset-top,0px));inset-inline:16px;max-width:420px;margin:0 auto;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:14px;background:var(--gold);color:var(--onGold);box-shadow:0 6px 20px rgba(0,0,0,.35)';
+  bar.innerHTML = '<span>نسخهٔ تازه آماده است</span><button type="button" id="reload" style="background:var(--onGold);color:#fff;min-height:34px;padding:2px 14px">به‌روزرسانی</button>';
+  document.body.appendChild(bar);
+}
 function toast(html, keep) {
   var t = document.getElementById('toast');
   t.innerHTML = html; t.hidden = false;
@@ -1790,18 +1799,54 @@ function forceUpdate() {
       return Promise.all(keys.filter(function (k) { return /^avaye-\d/.test(k); }).map(function (k) { return caches.delete(k); }));
     }) : null;
     return Promise.all([sw, files]).then(function () {
-      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'shared.js', 'shared-config.js', 'shared.css', 'index.html', 'lab.css', 'photo.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
+      return Promise.all(['./', 'index.html', 'desktop.html', 'desktop.css', 'desktop-alarm.js', 'shared.js', 'shared-config.js', 'shared.css', 'index.html', 'lab.css', 'photo.js', 'autobackup.js', 'style.css', 'app.js', 'core.js', 'sky.js', 'weather.js'].map(function (f) { return fetch(f, { cache: 'reload' }); }));
     }).then(function () { location.reload(); });
   }).catch(function () { toast('اتصال برقرار نشد؛ بعداً دوباره امتحان کنید.'); });
 }
 
+function backupText() { return JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [], extra: extraBackup() }); }
+window.BackupApi = { text: backupText, restore: function (t) { return restore(t); }, download: function () { exportFile(); } };
 function exportFile() {
-  var file = new Blob([JSON.stringify({ app: KEY, version: 1, data: state, lab: window.LabUI ? LabUI.backup() : [] })], { type: 'application/json' });
+  var file = new Blob([backupText()], { type: 'application/json' });
+  try { localStorage.setItem('avaye-lastbackup', Date.now()); } catch (e) { /* ذخیره نشد */ }
   var link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = 'avaye-sepehr-backup.json';
   link.click();
   setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+}
+/* چیزهایی که بیرون از state ذخیره می‌شوند */
+var EXTRA_KEYS = ['sky-caught', 'avaye-menu-order', 'avaye-ringsec'];
+function extraBackup() {
+  var keys = {};
+  EXTRA_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v !== null) keys[k] = v; } catch (e) { /* ذخیره در دسترس نیست */ } });
+  return { keys: keys, shared: window.Shared ? Shared.backup() : [] };
+}
+function textList(text) { try { var a = JSON.parse(text); return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; } }
+function restoreKeys(keys) {
+  EXTRA_KEYS.forEach(function (k) {
+    if (!keys || typeof keys[k] !== 'string') return;
+    try {
+      var v = keys[k];
+      /* شکارهای قبلی پاک نمی‌شوند */
+      if (k === 'sky-caught') v = JSON.stringify(textList(localStorage.getItem(k)).concat(textList(v)).filter(function (x, i, a) { return a.indexOf(x) === i; }));
+      localStorage.setItem(k, v);
+    } catch (e) { /* حافظه پر است */ }
+  });
+}
+/* یادآور گروهی که دیگر عضوش نیستیم، یادداشت شخصی می‌شود تا متنش از دست نرود */
+function restoreShared(items) {
+  var added = 0;
+  (Array.isArray(items) ? items : []).forEach(function (i) {
+    if (!i || typeof i.t !== 'string' || i.done || (window.Shared && Shared.member(i.space))) return;
+    var day = i.jy > 0 && i.jm > 0 && i.jd > 0 ? C.j2d(+i.jy, +i.jm, +i.jd) : today();
+    var note = cleanNotes((function () { var o = {}; o[day] = [{ t: '«' + String(i.group || 'گروه') + '» ' + i.t, items: i.items }]; return o; })())[day];
+    if (!note || notesOf(day).some(function (n) { return n.t === note[0].t; })) return;
+    if (!state.notes) state.notes = {};
+    state.notes[day] = notesOf(day).concat(note);
+    added++;
+  });
+  return added;
 }
 function cleanNotes(all) {
   var out = {};
@@ -1827,7 +1872,11 @@ function restore(text) {
   state.places = [0, 1].map(function (i) { var c = Array.isArray(d.places) && d.places[i]; return Array.isArray(c) && typeof c[0] === 'string' && num(c[1]) && num(c[2]) ? c.slice(0, 4) : null; });
   if (['auto', 'light', 'dark'].indexOf(state.theme) < 0) state.theme = 'auto';
   if (window.LabUI && Array.isArray(o.lab)) LabUI.restore(o.lab);
+  var extra = o.extra || {};
+  restoreKeys(extra.keys);
+  var added = restoreShared(extra.shared);
   save(); render();
+  return added;
 }
 
 function turnMonth(by) {
@@ -2117,7 +2166,10 @@ document.addEventListener('change', function (e) {
     var reader = new FileReader();
     reader.onload = function () {
       if (!confirm('اطلاعات فعلی با اطلاعات فایل عوض شود؟')) return;
-      try { restore(reader.result); alert('بازیابی شد.'); } catch (err) { alert('این فایلِ پشتیبانِ نسخهٔ وب نیست.'); }
+      var added;
+      try { added = restore(reader.result); } catch (err) { alert('این فایلِ پشتیبانِ نسخهٔ وب نیست.'); return; }
+      alert('بازیابی شد.' + (added ? ' ' + String(added).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }) + ' یادآور گروهی به یادداشت‌ها اضافه شد. برای همگام‌شدن دوباره، با دعوت‌نامهٔ تازه به گروه بپیوندید.' : ''));
+      location.reload();
     };
     reader.readAsText(e.target.files[0]);
   }
@@ -2134,7 +2186,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!had || updating) { had = true; return; }
     updating = true;
-    if (inUse()) toast('نسخهٔ تازه آماده است <button id="reload">تازه‌سازی</button>', true); else location.reload();
+    if (inUse()) updateBar(); else location.reload();
   });
 }
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; if (tab === 'more') render(); });

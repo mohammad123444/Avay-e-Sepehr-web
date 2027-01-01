@@ -539,6 +539,15 @@ window.Shared = { armed: armed, open: function () { open(); },
   spaces: function () { return data.uid ? data.spaces.filter(function (s) { return !s.gone; }).map(function (s) { return { id: s.id, name: s.name }; }) : []; },
   add: function (id, date) { open(); if (id && space(id)) { view = { at: 'edit', space: id, date: date }; draw(); } },
   sync: function () { if (data.spaces.length) sync(); },
+  /* پشتیبان: متن خواندنیِ یادآورها؛ کلید گروه و نشست کاربر عمداً در فایل نمی‌رود */
+  backup: function () {
+    return data.items.filter(function (i) { var g = space(i.space); return !i.deleted && g && !g.gone; }).map(function (i) {
+      var r = i.r;
+      return { space: i.space, group: space(i.space).name, jy: r.jy, jm: r.jm, jd: r.jd, t: r.title, done: !!isDone(i), items: (r.items || []).map(function (c) { return { t: c.t, done: !!c.d }; }) };
+    });
+  },
+  /* آیا این کاربر هنوز عضو آن گروه است؟ */
+  member: function (id) { var g = space(id); return !!(data.uid && g && !g.gone); },
   /* برای صفحهٔ «یادآوری‌ها»: همان اطلاعات و همان اجازه‌های این بخش */
   list: function () {
   return data.items.filter(function (i) { var g = space(i.space); return !i.deleted && g && !g.gone; }).map(function (i) {
