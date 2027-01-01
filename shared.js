@@ -319,12 +319,12 @@ function draw() {
     body = card('<ol class="sh-steps"><li>پیام دعوت را کامل کپی کنید.</li><li>در کادر زیر بچسبانید.</li><li>«پیوستن» را بزنید.</li></ol>' +
       '<form data-form="join">' + field('پیام دعوت', '<textarea name="code" rows="4" required>' + esc(view.join || '') + '</textarea>') + '<button class="main">پیوستن</button></form>');
   } else if (view.at === 'edit') {
-    var i = view.id && item(view.id), r = i ? i.r : {}, now = new Date(), today = C.d2j(C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+    var i = view.id && item(view.id), r = i ? i.r : {}, now = new Date(), today = C.d2j(C.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate())), start = view.date ? C.d2j(view.date) : today;
     var list = function (name, from, to, sel, text, blank) { var h = blank ? '<option value="">—</option>' : ''; for (var v = from; v <= to; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return '<select name="' + name + '">' + h + '</select>'; };
     title = i ? 'ویرایش یادآوری' : 'یادآوری تازه'; sub = 'گروه ' + s.name;
-    var years = r.jy != null ? Math.min(r.jy, today.jy) : today.jy;
+    var years = Math.min(r.jy != null ? r.jy : start.jy, today.jy);
     body = card('<form data-form="item">' + field('چه چیزی را یادآوری کنم؟', '<input name="title" maxlength="300" required placeholder="مثلاً: خرید نان" value="' + esc(r.title || '') + '">') +
-      '<div class="sh-row">' + field('روز', list('jd', 1, 31, i ? r.jd : today.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || today.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || today.jy)) + '</div>' +
+      '<div class="sh-row">' + field('روز', list('jd', 1, 31, i ? r.jd : start.jd, null, true)) + field('ماه', list('jm', 1, 12, r.jm || start.jm, function (v) { return MONTHS[v - 1]; })) + field('سال', list('jy', years, today.jy + 5, r.jy || start.jy)) + '</div>' +
       field('ساعت زنگ (خالی = بدون زنگ)', '<input type="time" name="time" value="' + (r.h != null ? two(r.h) + ':' + two(r.mi || 0) : '') + '">') +
       field('تکرار', '<select name="rk">' + Object.keys(REPEATS).concat(r.rk === 'weekdays' ? ['weekdays'] : []).map(function (k) { return '<option value="' + k + '"' + ((r.rk || 'none') === k ? ' selected' : '') + '>' + (REPEATS[k] || 'روزهای انتخابی (از گوشی)') + '</option>'; }).join('') + '</select>') +
       '<div class="sh-row">' + field('برای', '<select name="to"><option value="">همه</option>' + (s.people || []).concat(r.to ? [nm(r.to)] : []).filter(function (n, k, a) { return n && a.indexOf(n) === k; }).map(function (n) { return '<option' + (n === nm(r.to) ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>') +
@@ -537,7 +537,7 @@ fromLink();
 window.Shared = { armed: armed, open: function () { open(); },
   /* برای «یادآور جدید»: گروه‌های من و باز کردن مستقیم فرم ثبت در گروه */
   spaces: function () { return data.uid ? data.spaces.filter(function (s) { return !s.gone; }).map(function (s) { return { id: s.id, name: s.name }; }) : []; },
-  add: function (id) { open(); if (id && space(id)) { view = { at: 'edit', space: id }; draw(); } },
+  add: function (id, date) { open(); if (id && space(id)) { view = { at: 'edit', space: id, date: date }; draw(); } },
   sync: function () { if (data.spaces.length) sync(); },
   /* برای صفحهٔ «یادآوری‌ها»: همان اطلاعات و همان اجازه‌های این بخش */
   list: function () {

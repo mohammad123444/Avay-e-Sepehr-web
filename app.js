@@ -702,7 +702,7 @@ screens.more = function () {
     if (m[0] === 'rem') return row('div', attrs, m[1], m[2], 'همیشه در منو', move);
     return row('label', attrs, m[1], m[2], 'نمایش در منو', move + '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۱۱</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۱۵</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
@@ -1395,7 +1395,7 @@ var remMine = [];
 var remWhen = '', remQ = '', remLast = '', remDoneOpen = false, remShared = [];
 var REM_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 /* «یادآور جدید»: اول شخصی یا اشتراکی */
-function remAsk() {
+function remAsk(date) {
   var groups = [];
   (window.LAN_MODE ? ['Lan'] : ['Shared', 'Lan']).forEach(function (kind) {
     var x = window[kind];
@@ -1414,18 +1414,18 @@ function remAsk() {
     e.stopPropagation();
     var k = b ? b.dataset.kind : 'cancel';
     box.remove();
-    if (k === 'mine') return remForm();
-    if (k !== 'cancel') { remClose(); window[groups[+k].kind].add(groups[+k].id); }
+    if (k === 'mine') return remForm(null, null, date);
+    if (k !== 'cancel') { remClose(); window[groups[+k].kind].add(groups[+k].id, date); }
   });
   document.body.appendChild(box);
   remPlace();
 }
 
 /* فرم ثبت و ویرایش یادآور شخصی */
-function remForm(note, key) {
+function remForm(note, key, date) {
   var old = document.getElementById('rem-form');
   if (old) old.remove();
-  var day = note ? note.on || +key : Math.max(selected, today()), j = C.d2j(day), n = note || {};
+  var day = note ? note.on || +key : date || Math.max(selected, today()), j = C.d2j(day), n = note || {};
   var pick = { pre: n.pre || 0, rk: n.rk || '' }, items = (n.items || []).map(function (x) { return { t: x.t, done: x.done }; });
   var range = function (a, b, sel, text) { var h = ''; for (var v = a; v <= b; v++) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (text ? text(v) : fa(v)) + '</option>'; return h; };
   var chips = function (name, list) { return list.map(function (x) { return '<button type="button" data-' + name + '="' + x[0] + '" aria-pressed="' + (String(pick[name]) === String(x[0])) + '">' + x[1] + '</button>'; }).join(''); };
@@ -1475,6 +1475,7 @@ function remForm(note, key) {
     save(); unlockSound();
     if (at && window.Notification && Notification.permission === 'default') Notification.requestPermission();
     box.remove(); render(); remDraw();
+    if (!document.getElementById('rem-page')) toast('یادآوری ثبت شد.');
   };
   box.addEventListener('click', function (e) {
     var b = e.target.closest('button');
@@ -1494,6 +1495,7 @@ function remForm(note, key) {
   box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'rf-item') { e.preventDefault(); add(); } });
   $('rf-at').addEventListener('input', timed);
   draw(); timed();
+  if (date) $('rf-title').focus();
 }
 function remRemove(note, key) {
   var list = notesOf(key), i = list.indexOf(note);
@@ -1904,12 +1906,10 @@ function addQuick() {
   save(); render(); toast('یادآوری ثبت شد.');
 }
 function openQuick(jdn) {
-  quickDay = selected = jdn; render();
-  var box = document.getElementById('overlay');
-  box.innerHTML = '<div class="card startpick" role="dialog" aria-modal="true" aria-label="افزودن یادآوری"><h2>' + WEEK[C.weekday(jdn)] + ' ' + dates(jdn)[mainCal()] + '</h2>' +
-    '<form class="add" id="quick"><input id="quick-note" maxlength="200" placeholder="متن یادآوری" aria-label="متن یادآوری"><button type="button" data-bellnew aria-label="تنظیم زنگ" title="تنظیم زنگ">🔔</button><button type="submit">افزودن</button></form><button type="button" class="pill gap" data-sc>بستن</button></div>';
-  box.hidden = false;
-  document.getElementById('quick-note').focus();
+  selected = jdn; render();
+  /* بدون گروه اشتراکی، فرم شخصی مستقیم باز می‌شود؛ وگرنه اول «شخصی یا اشتراکی» */
+  var grouped = [window.Shared, window.Lan].some(function (x) { return x && x.spaces && x.spaces().length; });
+  if (grouped) remAsk(jdn); else remForm(null, null, jdn);
 }
 /* زنگوله در فرم افزودن: یادآوری ثبت می‌شود و تنظیم زنگ همان‌جا باز می‌شود */
 function bellNew(button) {
@@ -1936,11 +1936,13 @@ document.addEventListener('pointerup', function () { dropHold(); setTimeout(func
 document.addEventListener('pointercancel', dropHold);
 document.addEventListener('click', function (e) { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', function (e) {
+  /* در لپ‌تاپ لمسی منوی مرورگر بعد از نگه‌داشتن می‌آید، وقتی فرم زیر انگشت باز شده */
+  if (held) return e.preventDefault();
   if (!e.target.closest('.month')) return;
   e.preventDefault();
-  /* رایانه: کلیک راست روی روز همان کارِ نگه‌داشتن را می‌کند */
-  var d = window.DESKTOP && (tab === 'calendar' || tab === 'work') && e.target.closest('.month [data-day]');
-  if (!d || held) return;
+  /* موبایل و رایانه: کلیک راست روی روز همان کارِ نگه‌داشتن را می‌کند */
+  var d = (tab === 'calendar' || tab === 'work') && e.target.closest('.month [data-day]');
+  if (!d) return;
   dropHold();
   if (e.button !== 2) held = true;
   (tab === 'work' ? openWork : openQuick)(+d.dataset.day);

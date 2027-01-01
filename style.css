@@ -493,3 +493,5 @@ nav.spin.auto button{transition:transform .9s ease-in-out,opacity .9s ease-in-ou
 
 /* یک رنگ پس‌زمینه برای همهٔ منوها */
 body,body[data-page],body.sh-on{--a:#8b7cff!important;--b:#d16bc4!important}
+/* نگه‌داشتن روی روزها متن را انتخاب نکند */
+.month [data-day]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

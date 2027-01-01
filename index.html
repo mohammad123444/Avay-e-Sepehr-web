@@ -6,14 +6,9 @@
 <script>
 /* رایانه (ماوس و صفحهٔ پهن) به نسخهٔ دسکتاپ می‌رود؛ index.html?mobile همان موبایل می‌ماند */
 if (!/[?&]mobile/.test(location.search) && window.matchMedia && matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches) location.replace('desktop.html');
-/* گوشی افقی با «نمایش دسکتاپ» مرورگر */
+/* گوشی و تبلت: افقی = نسخهٔ دسکتاپ، عمودی = نسخهٔ موبایل (rotate.js همین را در دسکتاپ هم انجام می‌دهد) */
 (function () {
 var land = function () { var o = screen.orientation; return o && o.type ? o.type.indexOf('landscape') === 0 : Math.abs(window.orientation || 0) === 90; };
-var check = function () {
-  if (/[?&]mobile/.test(location.search) || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
-  if (land() && window.innerWidth >= 960) location.replace('desktop.html');
-};
-check(); window.addEventListener('resize', check); window.addEventListener('orientationchange', function () { setTimeout(check, 300); });
 /* عمودی با «نمایش دسکتاپ»: مرورگر صفحه را ریز می‌کند؛ به اندازهٔ حالت عادیِ موبایل برگردانده می‌شود */
 var fit = function () {
   var root = document.documentElement, width = Math.min(screen.width, window.outerWidth || screen.width);
@@ -61,6 +56,7 @@ fit(); window.addEventListener('resize', fit); window.addEventListener('load', f
 <script src="photo.js"></script>
 <script src="weather.js"></script>
 <script src="app.js"></script>
+<script src="rotate.js"></script>
 <script src="shared-config.js"></script>
 <script src="shared.js"></script>
 <script src="sky.js"></script>

@@ -4,7 +4,7 @@
 /* فقط رایانه: روی موبایل و تبلت (حتی در حالت افقی) شبکهٔ داخلی وجود ندارد */
 var MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Macintosh|Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 if (!window.DESKTOP || MOBILE) return;
-var C = window.Core, page = null, db = { groups: [], items: [] }, group = null, editing = null, online = false, last = '';
+var C = window.Core, page = null, db = { groups: [], items: [] }, group = null, editing = null, startDay = 0, online = false, last = '';
 var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 var put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ذخیره نشد */ } };
 var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -251,7 +251,7 @@ function draw() {
   } else if (locked(groupOf(group))) {
     body = btn('back', '‹ همهٔ گروه‌ها', '') + '<div class="card"><form data-f="unlock">' + field('رمز گروه «' + esc(groupOf(group).name) + '»', '<input name="v" type="password" required>') + '<button class="main">باز کردن</button></form></div>';
   } else {
-    var t = today(), e = editing && db.items.filter(function (i) { return i.id === editing; })[0] || { jy: t.jy, jm: t.jm, jd: t.jd };
+    var t = today(), s = startDay ? C.d2j(startDay) : t, e = editing && db.items.filter(function (i) { return i.id === editing; })[0] || { jy: s.jy, jm: s.jm, jd: s.jd };
     var num = function (name, label, v, min, max) { return field(label, '<input type="number" name="' + name + '" min="' + min + '" max="' + max + '" value="' + v + '" required>'); };
     var day = num(t), list = db.items.filter(function (i) { return i.group === group; }).sort(function (x, y) { return (y.high ? 1 : 0) - (x.high ? 1 : 0) || num(x) - num(y) || String(x.time).localeCompare(String(y.time)); });
     var row = function (i) {
@@ -413,7 +413,7 @@ window.addEventListener('hashchange', function () { if (SERVER && join()) open()
 if (SERVER) join();
 window.Lan = { open: open,
   spaces: function () { return db.groups.map(function (g) { return { id: g.id, name: g.name }; }); },
-  add: function (id) { open(); if (id) { group = id; editing = null; draw(); var input = page && page.querySelector('input[name=title]'); if (input) input.focus(); } },
+  add: function (id, date) { open(); if (id) { group = id; editing = null; startDay = date || 0; draw(); startDay = 0; var input = page && page.querySelector('input[name=title]'); if (input) input.focus(); } },
   list: function () {
   var t = today(), now = C.j2d(t.jy, t.jm, t.jd);
   return db.items.map(function (i) {
