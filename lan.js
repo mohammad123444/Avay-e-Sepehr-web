@@ -100,7 +100,8 @@ var me = hex(sha256(bytes(secret)));
 var own = function (i) { return i.owner ? i.owner === me : i.by === get('avaye-lan-name'); };
 var tab = 'open';
 var isDone = function (i) { return i.done || i.status === 'done'; };
-var lead = function (i) { var o = (groupOf(i.group) || {}).owner; return !o || o === me; };
+/* تأیید انجام: ثبت‌کنندهٔ یادآور یا مدیر گروه */
+var lead = function (i) { var o = (groupOf(i.group) || {}).owner; return !o || o === me || i.owner === me; };
 function setStatus(id, value) { api('op', { type: 'status', id: id, status: value }).then(draw); }
 window.AlarmDone = window.AlarmDone || {};
 window.AlarmDone.lan = function (id) { var i = db.items.filter(function (x) { return x.id === id; })[0]; if (i) setStatus(id, lead(i) ? 'done' : 'pending'); };
@@ -227,6 +228,7 @@ function secure(g) {
 }
 /* نوشتهٔ نیمه‌کاره با همگام‌سازی پاک نشود */
 function refresh() {
+  if (window.RemRefresh) window.RemRefresh();
   var now = JSON.stringify([online, db]);
   if (!page || now === last) return;
   if (page.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName) && online === true) return;
@@ -235,6 +237,7 @@ function refresh() {
 var field = function (label, html) { return '<label>' + label + html + '</label>'; };
 var btn = function (act, label, id, cls) { return '<button type="button" class="' + (cls || 'sh-link') + '" data-l="' + act + '" data-id="' + esc(id) + '">' + label + '</button>'; };
 function draw() {
+  if (!page) return;
   last = JSON.stringify([online, db]);
   var body = '';
   if (SERVER ? online === false && !db.groups.length : online !== true) body = connectCard();
@@ -254,7 +257,7 @@ function draw() {
     var row = function (i) {
       var late = !isDone(i) && !repeatOf(i) && num(i) < day;
       return '<div class="sh-item' + (isDone(i) || (i.status === 'pending' && window.AlarmMine && window.AlarmMine('lan', i.id) === 'done') ? ' done' : '') + (late ? ' late' : '') + (isDone(i) ? '' : (repeatOf(i) ? fallsOn(i, t) : num(i) === day) ? ' due-today' : late ? ' due-late' : ' due-next') + '"><input type="checkbox" class="sh-check" data-done="' + esc(i.id) + '"' + (isDone(i) || i.status === 'pending' ? ' checked' : '') + (isDone(i) && !lead(i) ? ' disabled' : '') + '><div><b>' + (i.high ? '❗ ' : '') + esc(i.title) + '</b><small class="sh-by">👤 ثبت‌کننده: ' + esc(i.by) + '</small><small>' +
-        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · برای ' + (i.to || 'همه')) + '</small>' + (i.status === 'pending' && !i.done ? '<small>⏳ انجام شد؛ در انتظار تأیید مدیر</small>' + (lead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', i.id) + btn('reject', '✗ عدم تأیید', i.id) + '</div>' : '') : '') + '<div class="sh-actions">' + (own(i) ? btn('edit', '✎ ویرایش', i.id) : '') + (own(i) || boss(i) ? btn('del', '🗑 حذف', i.id) : '') + '</div></div></div>';
+        esc((late ? 'عقب‌افتاده · ' : '') + i.jy + '/' + i.jm + '/' + i.jd + (i.time ? ' · ' + i.time : '') + (repeatOf(i) ? ' · ' + EVERY[repeatOf(i)] : '') + ' · برای ' + (i.to || 'همه')) + '</small>' + (i.status === 'pending' && !i.done ? '<small>⏳ انجام شد؛ در انتظار تأیید ثبت‌کننده یا مدیر</small>' + (lead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', i.id) + btn('reject', '✗ عدم تأیید', i.id) + '</div>' : '') : '') + '<div class="sh-actions">' + (own(i) ? btn('edit', '✎ ویرایش', i.id) : '') + (own(i) || boss(i) ? btn('del', '🗑 حذف', i.id) : '') + '</div></div></div>';
     };
     var groups = [list.filter(function (i) { return !isDone(i) && i.status !== 'pending'; }), list.filter(function (i) { return !isDone(i) && i.status === 'pending'; }), list.filter(isDone)];
     var shown = groups[tab === 'wait' ? 1 : tab === 'done' ? 2 : 0];
@@ -314,8 +317,7 @@ function open() {
       var id = e.target.dataset.done; if (!id) return;
       var i = db.items.filter(function (x) { return x.id === id; })[0];
       if (!i) return;
-      if (i.done) { if (own(i)) { i.done = false; send({ type: 'item', value: i }); } else draw(); return; }
-      setStatus(id, e.target.checked ? (lead(i) ? 'done' : 'pending') : '');
+      tick(i, e.target.checked);
     });
     page.addEventListener('input', function (e) {
       if (!e.target.hasAttribute('data-find')) return;
@@ -361,6 +363,16 @@ function open() {
   }
   mark(true); draw(); api('data');
 }
+function tick(i, on) {
+  if (i.done) { if (own(i)) { i.done = false; send({ type: 'item', value: i }); } else draw(); return; }
+  setStatus(i.id, on ? (lead(i) ? 'done' : 'pending') : '');
+}
+/* نزدیک‌ترین نوبت یادآوری تکراری از امروز */
+function nextDay(i, now) {
+  var from = C.j2d(+i.jy, +i.jm, +i.jd);
+  if (repeatOf(i)) for (var d = Math.max(from, now); d < now + 400; d++) if (fallsOn(i, C.d2j(d))) return d;
+  return from;
+}
 function mark(on) {
   document.body.classList.toggle('sh-on', on);
   document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', on ? !!b.dataset.shared : b.dataset.tab === document.body.dataset.page); });
@@ -399,10 +411,20 @@ function join() {
 }
 window.addEventListener('hashchange', function () { if (SERVER && join()) open(); });
 if (SERVER) join();
-window.Lan = { open: open, list: function () {
+window.Lan = { open: open,
+  spaces: function () { return db.groups.map(function (g) { return { id: g.id, name: g.name }; }); },
+  add: function (id) { open(); if (id) { group = id; editing = null; draw(); var input = page && page.querySelector('input[name=title]'); if (input) input.focus(); } },
+  list: function () {
   var t = today(), now = C.j2d(t.jy, t.jm, t.jd);
   return db.items.map(function (i) {
-    return { t: i.title, jdn: repeatOf(i) && fallsOn(i, t) ? now : C.j2d(+i.jy, +i.jm, +i.jd), at: i.time || '', done: isDone(i), from: (groupOf(i.group) || {}).name + ' · ' + i.by };
+    var online_ = function (act) { return function () { if (online !== true) return alert('به شبکهٔ داخلی وصل نیست.'); act.apply(null, arguments); }; };
+    return { key: 'lan:' + i.id, t: i.title, jdn: nextDay(i, now), at: i.time || '', done: isDone(i), from: (groupOf(i.group) || {}).name || '',
+      by: i.by, to: i.to || '', high: !!i.high, loc: '', wait: i.status === 'pending' && !isDone(i), parts: [],
+      canTick: !isDone(i) || lead(i), canPart: false, canEdit: own(i), canDelete: own(i) || boss(i), canApprove: lead(i),
+      tick: online_(function (on) { tick(i, on); }), part: function () {},
+      approve: online_(function (ok) { setStatus(i.id, ok ? 'done' : ''); }),
+      edit: function () { open(); group = i.group; editing = i.id; draw(); var input = page.querySelector('input[name=title]'); if (input) { input.scrollIntoView({ block: 'center' }); input.focus(); } },
+      remove: online_(function () { send({ type: 'del', id: i.id }); }) };
   });
 } };
 ['online', 'offline'].forEach(function (n) { window.addEventListener(n, function () { if (page) draw(); }); });

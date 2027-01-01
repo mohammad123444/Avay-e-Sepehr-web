@@ -165,10 +165,29 @@ var dueClass = function (i) {
   return d < t ? ' due-late' : d === t ? ' due-today' : ' due-next';
 };
 var isDone = function (i) { return i.r.done || i.st === 'done'; };
-var isLead = function (i) { return (space(i.space) || {}).role === 'owner'; };
+/* تأیید انجام: ثبت‌کنندهٔ یادآور یا مدیر گروه */
+var isOwner = function (i) { return (space(i.space) || {}).role === 'owner'; };
+var isLead = function (i) { return isOwner(i) || i.by === data.uid; };
 function setStatus(id, value) {
   var i = item(id);
-  rpc('set_item_status', { p_item: id, p_status: value }).then(function () { i.st = value; keep(); draw(); }, function (e) { draw(); fail(e); });
+  rpc('set_item_status', { p_item: id, p_status: value }).then(function () { i.st = value; keep(); redraw(); }, function (e) {
+    /* سرورِ به‌روزنشده فقط تأیید مدیر را می‌پذیرد */
+    if (value === 'done' && e.status >= 400 && !isOwner(i)) return setStatus(id, 'pending');
+    redraw(); fail(e);
+  });
+}
+function tick(it, checked, part) {
+  /* یادآوری تکراری مثل قبل به نوبت بعد می‌رود؛ بقیه با تأیید تمام می‌شوند */
+  if (!part && !(it.r.rk && it.r.rk !== 'none' && canChange(it))) {
+    if (it.r.done) { if (canChange(it)) change(it.id, function (r) { r.done = false; delete r.doneAt; }); return later(); }
+    return setStatus(it.id, checked ? (isLead(it) ? 'done' : 'pending') : '');
+  }
+  change(it.id, function (r) {
+    if (part) (r.items || []).forEach(function (c) { if (c.id === part) c.d = checked; });
+    else if (checked) complete(r);
+    else { r.done = false; delete r.doneAt; }
+  });
+  later();
 }
 function change(id, edit, deleted) {
   var i = item(id);
@@ -253,6 +272,7 @@ function say(text) { var el = page && page.querySelector('.sh-msg'); if (el) el.
 function drawStatus() { var el = page && page.querySelector('.sh-status'); if (el) el.textContent = status; }
 /* همگام‌سازی نوشتهٔ نیمه‌کارهٔ کاربر را پاک نمی‌کند */
 function redraw() {
+  if (window.RemRefresh) window.RemRefresh();
   if (!page) return;
   if (view.at === 'edit' || (page.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return drawStatus();
   var msg = page.querySelector('.sh-msg'), text = msg ? msg.textContent : '';
@@ -280,6 +300,7 @@ function order(a, b) {
 }
 var itemsOf = function (id) { return data.items.filter(function (i) { return i.space === id && !i.deleted; }).sort(order); };
 function draw() {
+  if (!page) return;
   var s = view.space && space(view.space), title = 'یادآورهای اشتراکی', sub = '', body = '', foot = '';
   if (view.space && (!s || s.gone)) { view = { at: 'home' }; s = null; }
   if (!server().url) {
@@ -331,7 +352,7 @@ function draw() {
       return '<div class="sh-item' + (isDone(i) || (i.st === 'pending' && window.AlarmMine && window.AlarmMine('shared', i.id) === 'done') ? ' done' : '') + (late ? ' late' : '') + dueClass(i) + '"><input type="checkbox" class="sh-check" data-check="' + i.id + '"' + (isDone(i) || i.st === 'pending' ? ' checked' : '') + (isDone(i) && !isLead(i) ? ' disabled' : '') + ' aria-label="انجام شد"><div><b>' + (r.high ? '❗ ' : '') + esc(r.title) + '</b><small class="sh-by">👤 ثبت‌کننده: ' + esc(byName(i)) + '</small>' + (r.to ? '<small>برای ' + esc(nm(r.to)) + '</small>' : '') +
         (when(r) ? '<small>' + (late ? 'گذشته · ' : '') + when(r) + '</small>' : '') +
         (r.items || []).map(function (c) { return '<label class="sh-sub"><input type="checkbox" data-check="' + i.id + '" data-part="' + esc(c.id) + '"' + (c.d ? ' checked' : '') + (can ? '' : ' disabled') + '><span>' + esc(c.t) + '</span></label>'; }).join('') +
-        (i.st === 'pending' && !r.done ? '<small>⏳ انجام شد؛ در انتظار تأیید مدیر</small>' + (isLead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', id, 'sh-link') + btn('reject', '✗ عدم تأیید', id, 'sh-link') + '</div>' : '') : '') +
+        (i.st === 'pending' && !r.done ? '<small>⏳ انجام شد؛ در انتظار تأیید ثبت‌کننده یا مدیر</small>' + (isLead(i) ? '<div class="sh-actions">' + btn('approve', '✓ تأیید', id, 'sh-link') + btn('reject', '✗ عدم تأیید', id, 'sh-link') + '</div>' : '') : '') +
         (canDelete(i) ? '<div class="sh-actions">' + (can ? btn('edit', '✎ ویرایش', id, 'sh-link') : '') + btn('remove', '🗑 حذف', id, 'sh-link') + '</div>' : '<small>فقط نویسنده می‌تواند ویرایش کند</small>') + '</div></div>';
     };
     mine.sort(function (a, b) { return (b.r.high ? 1 : 0) - (a.r.high ? 1 : 0); });
@@ -393,7 +414,7 @@ function inviteBox(s, code, days, uses) {
     '<details><summary>دیدن متن دعوت‌نامه</summary><textarea readonly rows="10" aria-label="متن دعوت‌نامه">' + esc(invite(s, code)) + '</textarea></details>' +
     '<p class="red">هر کس این دعوت‌نامه را داشته باشد می‌تواند عضو شود. فقط برای افراد مورد اعتماد بفرستید.</p></div>';
 }
-function fail(e) { say(e.message); }
+function fail(e) { if (page) say(e.message); else alert(e.message); }
 function clicked(e) {
   var b = e.target.closest('[data-sh]');
   if (!b) return;
@@ -427,18 +448,7 @@ function changed(e) {
   var t = e.target;
   if (t.hasAttribute('data-ring')) { data.ring = t.checked; keep(); return; }
   if (!t.dataset.check) return;
-  var it = item(t.dataset.check);
-  /* یادآوری تکراری مثل قبل به نوبت بعد می‌رود؛ بقیه با تأیید مدیر تمام می‌شوند */
-  if (!t.dataset.part && !(it.r.rk && it.r.rk !== 'none' && canChange(it))) {
-    if (it.r.done) { if (canChange(it)) change(it.id, function (r) { r.done = false; delete r.doneAt; }); return later(); }
-    return setStatus(it.id, t.checked ? (isLead(it) ? 'done' : 'pending') : '');
-  }
-  change(t.dataset.check, function (r) {
-    if (t.dataset.part) (r.items || []).forEach(function (c) { if (c.id === t.dataset.part) c.d = t.checked; });
-    else if (t.checked) complete(r);
-    else { r.done = false; delete r.doneAt; }
-  });
-  t.blur(); later();
+  t.blur(); tick(item(t.dataset.check), t.checked, t.dataset.part);
 }
 function submitted(e) {
   e.preventDefault();
@@ -524,9 +534,23 @@ function fromLink() {
 }
 window.addEventListener('hashchange', fromLink);
 fromLink();
-window.Shared = { armed: armed, open: function () { open(); }, list: function () {
+window.Shared = { armed: armed, open: function () { open(); },
+  /* برای «یادآور جدید»: گروه‌های من و باز کردن مستقیم فرم ثبت در گروه */
+  spaces: function () { return data.uid ? data.spaces.filter(function (s) { return !s.gone; }).map(function (s) { return { id: s.id, name: s.name }; }) : []; },
+  add: function (id) { open(); if (id && space(id)) { view = { at: 'edit', space: id }; draw(); } },
+  sync: function () { if (data.spaces.length) sync(); },
+  /* برای صفحهٔ «یادآوری‌ها»: همان اطلاعات و همان اجازه‌های این بخش */
+  list: function () {
   return data.items.filter(function (i) { var g = space(i.space); return !i.deleted && g && !g.gone; }).map(function (i) {
-    return { t: i.r.title, jdn: i.r.jy == null ? null : C.j2d(i.r.jy, i.r.jm, i.r.jd), at: i.r.h == null ? '' : two(i.r.h) + ':' + two(i.r.mi || 0), done: isDone(i), from: space(i.space).name + ' · ' + byName(i) };
+    var r = i.r, can = canChange(i);
+    return { key: 'net:' + i.id, t: r.title, jdn: r.jy == null ? null : C.j2d(r.jy, r.jm, r.jd), at: r.h == null ? '' : two(r.h) + ':' + two(r.mi || 0), done: isDone(i), from: space(i.space).name,
+      by: byName(i), to: r.to ? nm(r.to) : '', high: !!r.high, loc: r.loc || '', wait: i.st === 'pending' && !isDone(i),
+      parts: (r.items || []).map(function (c) { return { id: c.id, t: c.t, done: !!c.d }; }),
+      canTick: !isDone(i) || isLead(i), canPart: can, canEdit: can, canDelete: canDelete(i), canApprove: isLead(i),
+      tick: function (on) { tick(i, on); }, part: function (id, on) { tick(i, on, id); },
+      approve: function (ok) { setStatus(i.id, ok ? 'done' : ''); },
+      edit: function () { open(); view = { at: 'edit', space: i.space, id: i.id }; draw(); },
+      remove: function () { change(i.id, function () {}, true); later(); } };
   });
 } };
 setInterval(due, 5000);

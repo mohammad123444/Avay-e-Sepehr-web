@@ -2,7 +2,7 @@ alter table public.shared_items add column if not exists status text not null de
 
 create or replace function public.guard_shared_items() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare boss boolean;
+declare boss boolean;  -- may approve: reminder creator or group owner
 begin
   if auth.uid() is null then return new; end if;
   if new.created_by is distinct from old.created_by or new.space_id is distinct from old.space_id then
@@ -11,7 +11,7 @@ begin
   boss := exists (select 1 from space_members m
     where m.space_id = old.space_id and m.user_id = auth.uid() and m.role = 'owner');
   if new.status is distinct from old.status then
-    if new.status not in ('', 'pending', 'done') or (not boss and 'done' in (new.status, old.status)) then
+    if new.status not in ('', 'pending', 'done') or (not boss and old.created_by is distinct from auth.uid() and 'done' in (new.status, old.status)) then
       raise exception 'forbidden';
     end if;
     if new.payload is not distinct from old.payload and new.deleted = old.deleted then return new; end if;

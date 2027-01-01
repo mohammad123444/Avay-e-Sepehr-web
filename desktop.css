@@ -310,3 +310,7 @@ body[data-page=more] #view .set[data-order]{flex-direction:row;justify-content:f
 body[data-page=more] #view .set[data-order] span:not(.menu-move){flex:1;align-items:flex-start}
 body[data-page=more] #view .set[data-order] span.menu-move{flex:none;flex-direction:row;pointer-events:auto;margin:0}
 body[data-page=more] #view .set[data-order] .menu-move button{width:34px;height:30px;min-height:0}
+
+/* نام یادآوری‌ها در تقویم */
+#view .card .day-name{display:block;width:100%;text-align:start;margin:0 0 4px;padding:6px 12px;border:0;border-radius:10px;background:var(--card2);color:var(--text);font:inherit;box-shadow:none;cursor:pointer;overflow-wrap:anywhere}
+#view .card .day-name.done{text-decoration:line-through;opacity:.6}
