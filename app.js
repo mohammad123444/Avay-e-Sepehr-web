@@ -702,7 +702,7 @@ screens.more = function () {
     if (m[0] === 'rem') return row('div', attrs, m[1], m[2], 'همیشه در منو', move);
     return row('label', attrs, m[1], m[2], 'نمایش در منو', move + '<input type="checkbox" class="menusw" data-menu="' + m[0] + '"' + (offTabs().indexOf(m[0]) < 0 ? ' checked' : '') + '>');
   }).join('');
-  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۱۵</p></div></header>' +
+  return '<header class="set-head"><img src="icons/sepehr-180.png" alt=""><div><h2>آوای سپهر</h2><p>نسخهٔ وب ۵.۳۲.۱۷</p></div></header>' +
     (location.protocol === 'file:' ? '' : group('برنامه', row('button', 'type="button" id="update"', '🔄', 'دریافت آخرین نسخه', 'یادداشت‌ها و تنظیمات پاک نمی‌شوند'))) +
     /* دسکتاپ: آلارم و راهنما این‌جا هستند، نه در ستون منوها */
     (window.DESKTOP ? group('ابزارها', row('button', 'type="button" data-tool="al-open"', '⏰', 'آلارم', 'تنظیم زنگ و انتخاب صدا') +
@@ -1432,10 +1432,10 @@ function remForm(note, key, date) {
   var pres = [[0, 'سر وقت'], [15, '۱۵ دقیقه'], [30, '۳۰ دقیقه'], [60, '۱ ساعت'], [1440, '۱ روز']];
   if (pick.pre && !pres.some(function (x) { return x[0] === pick.pre; })) pres.push([pick.pre, fa(pick.pre) + ' دقیقه']);
   var box = document.createElement('div');
-  box.id = 'rem-form'; box.dir = 'rtl';
+  box.id = 'rem-form'; box.dir = 'rtl'; box.className = window.DESKTOP ? 'rf-pc' : 'm';
   box.innerHTML = '<div class="rf-in"><header><button type="button" data-rf="close" aria-label="بستن">✕</button><h2>' + (note ? 'ویرایش یادآور' : 'یادآور جدید') + '</h2></header>' +
     '<section class="rf-main"><div class="rf-line"><input id="rf-title" maxlength="200" placeholder="عنوان" aria-label="عنوان">' + '</div>' +
-    '<div class="rf-line"><input id="rf-item" maxlength="100" placeholder="موارد افزودنی" aria-label="مورد">' + '<button type="button" data-rf="add">افزودن</button></div><ul id="rf-items"></ul>' +
+    '<div class="rf-line"><input id="rf-item" maxlength="100" placeholder="' + (window.DESKTOP ? 'موارد افزودنی' : 'مورد چک‌لیست (اختیاری)') + '" aria-label="مورد">' + '<button type="button" data-rf="add">افزودن</button></div><ul id="rf-items"></ul>' +
     '<div class="rf-date"><select id="rf-d" aria-label="روز">' + range(1, 31, j.jd) + '</select><select id="rf-m" aria-label="ماه">' + range(1, 12, j.jm, function (v) { return REM_MONTHS[v - 1]; }) + '</select><select id="rf-y" aria-label="سال">' + range(Math.min(j.jy, C.d2j(today()).jy), C.d2j(today()).jy + 5, j.jy) + '</select></div>' +
     '<label class="rf-time">ساعت <input type="time" id="rf-at"></label></section>' +
     '<div class="rf-side"><section><h3>اطلاع قبل از موعد</h3><div class="rf-chips" id="rf-pre">' + chips('pre', pres) + '</div><p id="rf-hint">برای اطلاع قبل از موعد، اول ساعت را انتخاب کنید.</p></section>' +
@@ -1513,7 +1513,8 @@ function remPlace() {
   var nav = document.getElementById('tabs'), page = document.getElementById('rem-page');
   if (!nav || !page) return;
   if (!window.DESKTOP) { /* موبایل: منوی پایین برنامه دیده می‌شود */
-    var gap = Math.max(0, window.innerHeight - nav.getBoundingClientRect().top);
+    /* در «نمایش دسکتاپ» صفحه بزرگ‌نمایی شده است (--dz) */
+    var zoom = +document.documentElement.style.getPropertyValue('--dz') || 1, gap = Math.max(0, window.innerHeight - nav.getBoundingClientRect().top) / zoom;
     nav.style.zIndex = 805; page.style.paddingBottom = gap + 'px'; page.style.setProperty('--fab', (gap + 14) + 'px');
     nav.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.hasAttribute('data-rem-nav')); });
     return;
@@ -1538,6 +1539,7 @@ function remDraw() {
   var page = document.getElementById('rem-page');
   if (!page) return;
   page.classList.toggle('wide', !!window.DESKTOP && window.innerWidth >= 900);
+  page.classList.toggle('m', !window.DESKTOP);
   remPlace();
   var d = new Date(), now = C.g2d(d.getFullYear(), d.getMonth() + 1, d.getDate());
   var mine = personalList(), shared = [];
@@ -1723,7 +1725,43 @@ function remDraw() {
     '#rem-form{position:fixed;inset:0;z-index:810;overflow:auto;background:var(--bg);color:var(--text);padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(20px + env(safe-area-inset-bottom,0px))}#rem-form [hidden]{display:none}.rf-in{max-width:520px;margin:auto;display:grid;gap:12px}.rf-in header{display:flex;align-items:center;gap:12px}#rem-form h2{margin:0;font-size:20px;color:var(--text)}#rem-form h3{margin:0 0 8px;font-size:15px}.rf-side{display:grid;gap:12px;align-content:start}#rem-form section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;min-width:0}.rf-main{display:grid;gap:10px;align-content:start}' +
     '#rem-form input,#rem-form select{box-sizing:border-box;min-width:0;min-height:46px;margin:0;font:inherit;font-size:16px;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:6px 12px}#rem-form button{font:inherit;color:var(--text);background:none;border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}#rem-form button[aria-pressed=true],#rem-form footer button{background:var(--a);border-color:var(--a);color:#fff}#rem-form button:disabled{opacity:.4;cursor:default}#rem-form :focus-visible{outline:2px solid var(--a);outline-offset:2px}' +
     '.rf-line{display:flex;gap:6px;align-items:center}.rf-line input{flex:1}#rf-items{list-style:none;margin:0;padding:0}#rf-items li{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;padding:3px 0}.rf-date{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:6px}.rf-time{display:flex;align-items:center;gap:10px}.rf-time input{flex:1}.rf-chips{display:flex;flex-wrap:wrap;gap:6px}#rf-hint{margin:8px 0 0;font-size:12px;color:var(--soft)}#rf-error{margin:0 0 6px;color:var(--red);text-align:center}#rem-form footer button{width:100%;padding:12px;font-weight:700}' +
-    '@media (min-width:900px){.rf-in{max-width:860px;grid-template-columns:1fr 1fr;padding-top:24px}.rf-in header,.rf-in footer{grid-column:1/-1}}';
+    '@media (min-width:900px){.rf-pc .rf-in{max-width:860px;grid-template-columns:1fr 1fr;padding-top:24px}.rf-pc .rf-in header,.rf-pc .rf-in footer{grid-column:1/-1}}';
+  /* ظاهر موبایل «یادآور جدید» و «یادآوری‌ها» */
+  css.textContent += `
+#rem-form.m{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 0}
+#rem-form.m .rf-in{gap:10px;grid-template-columns:minmax(0,1fr)}
+#rem-form.m header{justify-content:space-between;flex-direction:row-reverse;padding:2px 4px}
+#rem-form.m header button{width:36px;height:36px;padding:0;background:var(--card)}
+#rem-form.m h2{font-size:19px}
+#rem-form.m h3{font-size:13px;color:var(--soft);margin-bottom:8px}
+#rem-form.m section{border-radius:18px;padding:12px;box-shadow:var(--shadow)}
+#rem-form.m .rf-side{display:contents}
+#rem-form.m input,#rem-form.m select{min-height:44px;width:100%;border-radius:12px;font-size:15px}
+#rem-form.m #rf-title{font-size:17px;font-weight:700}
+#rem-form.m select{padding:0 10px;text-align:center;text-align-last:center}
+#rem-form.m .rf-line button{flex:none;min-height:44px;border-radius:12px;background:var(--card2)}
+#rem-form.m .rf-date{grid-template-columns:1fr 1.5fr 1.2fr}
+#rem-form.m .rf-time{font-size:14px;color:var(--soft)}
+#rem-form.m .rf-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#rem-form.m .rf-chips button{border-radius:12px;padding:8px 2px;font-size:13px;background:var(--card2);border-color:transparent}
+#rem-form.m .rf-chips button[aria-pressed=true]{background:var(--a);color:#fff;font-weight:700}
+#rem-form.m footer{position:sticky;bottom:0;padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
+#rem-form.m footer button{min-height:50px;border-radius:16px;font-size:16px}
+#rem-form.m #rf-error:empty{display:none}
+#rem-page.m .rem-head h2{font-size:24px}
+#rem-page.m .rem-tabs{border-radius:14px;padding:4px}
+#rem-page.m .rem-tabs button{padding:8px;border-radius:11px}
+#rem-page.m .rem-stats{gap:0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:4px;margin:10px 0}
+#rem-page.m .rem-stats button{background:none;box-shadow:none;border:0;border-radius:14px;padding:8px 0;min-width:0}
+#rem-page.m .rem-stats button[aria-pressed=true]{background:color-mix(in srgb,currentColor 14%,transparent)}
+.m .rem-stats strong{font-size:19px}.m .rem-stats span{font-size:10px;white-space:nowrap}
+#rem-page.m .rem-search{border-radius:14px;padding:11px 14px}
+#rem-page.m .rem-item{border-radius:16px;padding:11px 12px;border:0;border-inline-start:4px solid currentColor;margin-bottom:8px}
+#rem-page.m .rem-appr button{flex:1;padding:8px}
+#rem-page.m .rem-new{left:12px;right:12px;height:48px;border-radius:16px;font-size:15px}
+#rem-page.m .rem-head .rem-new{position:fixed;width:auto;height:48px;border-radius:16px}
+#rem-page.m .rem-in{padding-bottom:76px}
+`;
   document.addEventListener('keydown', function (e) { var p = document.getElementById('rem-page'); var f = document.getElementById('rem-form'); if (e.key !== 'Escape') return; if (f) f.remove(); else if (p) remClose(); });
   document.head.appendChild(css);
 })(); /* زنگ یادآورهای اشتراکی (shared.js) */

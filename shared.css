@@ -74,4 +74,6 @@ body.sh-on #toast{z-index:11}
 #sh-page .sh-item.due-late{background:#ffd9d9;border:2px solid #c62828;color:#3d0b0b}
 #sh-page .sh-item.due-today{background:#d6f5de;border:2px solid #1b7f46;color:#08311a}
 #sh-page .sh-item.due-next{background:#fff;border:1px solid #ccc;color:#222}
-#sh-page .sh-item[class*="due-"] :is(b,small,span,.sh-link){color:inherit}
+#sh-page .sh-item[class*="due-"] :is(b,small,span,label,.sh-link){color:inherit}
+/* کارت‌ها روشن‌اند؛ در پوستهٔ تیره هم مربع تیک روشن بماند */
+#sh-page .sh-item[class*="due-"] input{color-scheme:light}
